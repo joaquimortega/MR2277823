@@ -181,6 +181,10 @@ end HMD
 
 end
 
+-- Empty the cache of auxiliary proofs, as at the beginning of a new module, so that their
+-- generated names are the same as in the project (see scripts/make_challenge.py).
+run_meta Lean.modifyEnv fun env ↦ Lean.Meta.auxLemmasExt.setState env {}
+
 /-! # Definitions of this project -/
 
 open Complex Set Filter MeasureTheory Metric

@@ -1,0 +1,15 @@
+{
+  "challenge_module": "DHMChallenge",
+  "solution_module": "DHMSolution",
+  "theorem_names": [
+    "DHM.upperDensity_le_of_isInterpolatingBergman",
+    "DHM.upperHarmonicDensity_le_of_isInterpolatingBergman",
+    "DHM.korenblumDensity_le_of_memBergman",
+    "DHM.theorem2_5_uniqueness"
+  ],
+  "permitted_axioms": [
+    "propext",
+    "Quot.sound",
+    "Classical.choice"
+  ]
+}

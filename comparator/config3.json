@@ -1,0 +1,17 @@
+{
+  "challenge_module": "DHMChallenge",
+  "solution_module": "DHMSolution",
+  "theorem_names": [
+    "DHM.theorem2_1_printed_false",
+    "DHM.theorem2_2_printed_false",
+    "DHM.theorem2_3_printed_false",
+    "DHM.theorem2_2",
+    "DHM.theorem2_3",
+    "DHM.not_isUniquenessPW_of_bnUpperDensity_lt"
+  ],
+  "permitted_axioms": [
+    "propext",
+    "Quot.sound",
+    "Classical.choice"
+  ]
+}
