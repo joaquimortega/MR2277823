@@ -3,6 +3,7 @@ module
 public import DensitiesHarmonicMeasure.Defs
 public import DensitiesHarmonicMeasure.Separated
 public import DensitiesHarmonicMeasure.Holomorphic
+public import DensitiesHarmonicMeasure.PaleyWienerConverse
 public import DensitiesHarmonicMeasure.PaleyWiener
 public import DensitiesHarmonicMeasure.HilbertLemmas
 public import DensitiesHarmonicMeasure.NyquistDensity

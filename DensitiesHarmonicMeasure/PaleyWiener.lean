@@ -6,10 +6,10 @@ Authors: Joaquim Ortega-Cerdà
 module
 
 public import DensitiesHarmonicMeasure.Holomorphic
+public import DensitiesHarmonicMeasure.PaleyWienerConverse
 public import DensitiesHarmonicMeasure.Separated
 public import TauCeti.Analysis.Complex.PhragmenLindelof.Basic
 public import TauCeti.Analysis.Complex.RealIdentity
-public import TauCeti.Analysis.Fourier.PaleyWiener.Converse
 public import TauCeti.MeasureTheory.Function.LpSeminorm.Lintegral
 
 /-!
@@ -86,7 +86,7 @@ theorem MemPW.exists_density (hτ : 0 ≤ τ) (hf : MemPW τ f) : ∃ φ : PWDen
     exact mul_le_mul (le_max_left _ _) (Real.exp_le_exp.2 h1) (Real.exp_pos _).le
       (le_max_right _ _)
   obtain ⟨φ, hφ, hF⟩ :=
-    TauCeti.exists_paleyWienerFunction_of_exp_type ht hf.differentiable hf.memLp hgrowth
+    exists_paleyWienerFunction_of_exp_type ht hf.differentiable hf.memLp hgrowth
   refine ⟨hφ.toLp φ, ?_⟩
   rw [← hF]
   exact TauCeti.paleyWienerFunction_congr_ae_restrict ht hφ.coeFn_toLp

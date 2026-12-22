@@ -27,7 +27,8 @@ No result is assumed: there are no hypotheses standing for quoted theorems.
 |---|---|---|---|
 | – | `Separated` | separated sets of real numbers | Defs |
 | – | `Holomorphic` | mean value bound of `|f|²`, Jensen's formula as an inequality | Tau Ceti |
-| M01 | `PaleyWiener` | densities in `L²(-πτ,πτ)`, lattice basis, Phragmén–Lindelöf, `∑|f(a)|² ≤ C∫|f|²`, uniqueness sets | Separated, Holomorphic, Tau Ceti |
+| M01 | `PaleyWienerConverse` | the Paley–Wiener theorem, adapted from Tau Ceti (`VENDORED.md`) | Tau Ceti |
+| M01 | `PaleyWiener` | densities in `L²(-πτ,πτ)`, lattice basis, Phragmén–Lindelöf, `∑|f(a)|² ≤ C∫|f|²`, uniqueness sets | PaleyWienerConverse, Separated, Holomorphic, Tau Ceti |
 | M02 | `HilbertLemmas` | weak compactness; two comparison inequalities | – |
 | M03 | `NyquistDensity` | limits, lattices, comparison with a lattice | Separated |
 | M04 | `BeurlingMalliavin` | elementary properties of `D_BM` | M01, M03 |

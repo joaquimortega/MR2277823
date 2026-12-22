@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate the self-contained `DHMChallenge.lean` and `comparator/config*.json`.
+"""Generate the self-contained `DHMChallenge.lean` and `comparator/config.json`.
 
 Challenge.lean = the definitions of the vendored HarmonicMeasureDensities/Defs.lean (verbatim)
                + the definitions of DensitiesHarmonicMeasure/Defs.lean (verbatim)
@@ -64,38 +64,12 @@ challenge = (header + pre + MARK
              + stmts.strip() + "\n\nend DHM\n")
 (root / "DHMChallenge.lean").write_text(challenge)
 
-# The theorems are checked in several runs, because the kernel check of all of them together needs more
-# than 12 GB.  They are grouped by what their proofs use.  Every theorem is in exactly one part.
-PARTS = [
-    # elementary, or Jensen's formula
-    ["isUniquenessPW_union_iff", "isUniquenessPW_of_accPt", "classicalDensity_le_bmDensity",
-     "isUniquenessPW_of_lt_liminf", "tendsto_lowerCount", "tendsto_upperCount",
-     "densityOfEntropy_entropyPrinted"],
-    # Fourier transforms of functions of L²(-πτ, πτ)
-    ["not_isUniquenessPW_of_finite", "bmDensityPosPrinted_counterexample"],
-    # the Paley-Wiener theorem
-    ["theorem2_1_printed_false", "theorem2_2_printed_false", "theorem2_3_printed_false",
-     "theorem2_2", "theorem2_3", "not_isUniquenessPW_of_bnUpperDensity_lt"],
-    # the Bergman space
-    ["upperDensity_le_of_isInterpolatingBergman",
-     "upperHarmonicDensity_le_of_isInterpolatingBergman",
-     "korenblumDensity_le_of_memBergman", "theorem2_5_uniqueness"],
-    # harmonic measure
-    ["theorem3_1", "theorem3_2", "harmonicDensity_pos"],
-]
-names = re.findall(r"^theorem\s+(\S+)", stmts, flags=re.M)
-parts = [["DHM." + n for n in part] for part in PARTS]
-assert sorted(sum(PARTS, [])) == sorted(names) and len(set(names)) == len(names), \
-    "PARTS must contain every theorem of statements.lean exactly once"
-for old in (root / "comparator").glob("config*.json"):
-    old.unlink()
-for i, part in enumerate(parts, 1):
-    config = {
-        "challenge_module": "DHMChallenge",
-        "solution_module": "DHMSolution",
-        "theorem_names": part,
-        "permitted_axioms": ["propext", "Quot.sound", "Classical.choice"],
-    }
-    (root / "comparator" / f"config{i}.json").write_text(json.dumps(config, indent=2) + "\n")
-print("wrote DHMChallenge.lean and", len(parts), "configurations with", len(names), "theorems:",
-      [len(p) for p in parts])
+names = ["DHM." + n for n in re.findall(r"^theorem\s+(\S+)", stmts, flags=re.M)]
+config = {
+    "challenge_module": "DHMChallenge",
+    "solution_module": "DHMSolution",
+    "theorem_names": names,
+    "permitted_axioms": ["propext", "Quot.sound", "Classical.choice"],
+}
+(root / "comparator" / "config.json").write_text(json.dumps(config, indent=2) + "\n")
+print("wrote DHMChallenge.lean and comparator/config.json with", len(names), "theorems:", names)

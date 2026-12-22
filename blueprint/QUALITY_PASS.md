@@ -25,8 +25,9 @@ Mechanical checks on the final tree:
 * `scripts/extract_statements.py` regenerates `comparator/statements.lean` byte for byte: the 22 main
   statements and their docstrings are the same.
 
-Not run in this pass: `lake comparator` and the build of `DHMChallenge`/`DHMSolution` (the coordinator
-runs them).
+After the pass one module was added, `PaleyWienerConverse.lean`, because the kernel check of `lake comparator` did not finish within 18 GB of memory: one lemma of Tau Ceti used by its Paley–Wiener theorem,
+`TauCeti.Contour.Cycle.isLocallyConstant_windingNumber`, exceeds the default budget of the kernel when it is checked again. The other declarations are cheap. The new module proves the theorem without it. The checks above
+(build, `#lint`, axioms, statements, binders) were repeated on the tree with this module (17 files, 7664 lines), and `lake comparator` was run on it: see `comparator/last_run.log`.
 
 ### Q1–Q6
 

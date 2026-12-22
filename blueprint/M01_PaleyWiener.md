@@ -189,3 +189,7 @@ theorem not_isUniquenessPW_of_finite (hτ : 0 < τ) (hΛ : Λ.Finite) : ¬ IsUni
 * The elementary facts on separated sets (finitely many points in bounded intervals, countability, disjoint intervals around the points, adding a point) are in `Separated.lean`; the mean value bound `enorm_sq_le_setLIntegral_ball` used by `exists_local_majorant` is in `Holomorphic.lean`.
 * `pwFun_evalVec` gives the function with density `evalVec τ x` explicitly: `2 sin(πτ(z - x))/(z - x)`. It is used for `exists_sinc` and again in M06; `norm_inner_smul_evalVec` relates the coefficients in the lattice basis to values, in M06 and M08.
 * `isUniquenessPW_union_iff` moves the zeros one at a time, by induction, after removing the common points. The uniqueness set with an accumulation point uses Tau Ceti's `DifferentiableOn.eqOn_of_frequently_ofReal_eq`.
+* The Paley–Wiener theorem is not imported from Tau Ceti's `Analysis.Fourier.PaleyWiener.Converse` but from `PaleyWienerConverse.lean`, an adapted copy of its proof. The step that differs is the shift of the line of
+  integration, `integral_horizontal_eq`: for `G` entire with `|G(x+iy)| ≤ C e^{ky}/(1+x²)`, `y ≤ 0`, Cauchy's theorem (Mathlib) on the rectangle with vertices `±T + iy`, `±T` gives
+  `∫_{-T}^T G(x+iy)dx - ∫_{-T}^T G(x)dx + i∫_y^0 G(T+is)ds - i∫_y^0 G(-T+is)ds = 0`, and the vertical integrals are at most `C|y|/(1+T²)`. Tau Ceti uses the residue theorem for cycles, whose lemma
+  `TauCeti.Contour.Cycle.isLocallyConstant_windingNumber` did not finish the kernel check of `lake comparator` within 18 GB.
