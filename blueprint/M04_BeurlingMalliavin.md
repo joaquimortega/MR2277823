@@ -28,6 +28,18 @@ theorem bmDensity_lattice (hD : 0 < D) :
 ```
 *Tool*: for `S ⊆ (0, B)` open or not, the components are disjoint intervals in `(0,B)`, so `∑ ediam(I) ≤ B` (`ediam I = volume I` for intervals; the nondegenerate ones are countable; disjoint measurable sets:
 `∑ volume ≤ volume (0,B)`; for finite partial sums `measure_biUnion_finset`), and `∑ (ediam I/(1+a))² ≤ B ∑ ediam I ≤ B²`.
+The inequality `ediam I ≤ volume I` for order connected `I` is not in Mathlib (compiled by rv1):
+```lean
+example {I : Set ℝ} (hI : I.OrdConnected) : Metric.ediam I ≤ volume I := by
+  refine Metric.ediam_le fun x hx y hy ↦ ?_
+  rcases le_total x y with h | h
+  · calc edist x y = volume (Icc x y) := by
+          rw [Real.volume_Icc, edist_comm, edist_dist, Real.dist_eq, abs_of_nonneg (by linarith)]
+      _ ≤ volume I := measure_mono (hI.out hx hy)
+  · calc edist x y = volume (Icc y x) := by
+          rw [Real.volume_Icc, edist_dist, Real.dist_eq, abs_of_nonneg (by linarith)]
+      _ ≤ volume I := measure_mono (hI.out hy hx)
+```
 *Finite `Λ`*: `S_A(Λ_±) ⊆ (0, max Λ_±)` for every `A > 0` (a `t ≥ max` has no points to its right, and `0 < 0` is false). So the size is finite for all `A > 0` and the density is
 `inf_{A>0} ofReal A = 0`. (If `Λ_± = ∅`, `S_A = ∅`, size `0`.)
 *Lattice*: `Λ_+ = {k/D : k ≥ 1}` and `Λ_- = Λ_+`. **`≥`**: section 1 (the lattice is locally finite) and `classicalDensity = D` (`abs_ncard_lattice_sub_le`, or a direct count).
@@ -47,6 +59,6 @@ theorem bmDensityPosPrinted_counterexample (hτ : 0 < τ) (M : ℝ) :
 ```
 Choose a natural number `N ≥ 1` with `1/N ≤ τ`, and `x ∈ (0, 1)` with `1/x > max(M, 0)`. `Λ = {x} ∪ {kN : k ≥ 2}`. It is infinite, separated (`≥ min(1, N)`) and positive.
 *Not a uniqueness set*: `f(z) = (z - x) · sin(πz/N)/(z (z - N))` extends to an entire function of type `π/N ≤ πτ`, square integrable on `ℝ` (`O(1/|x|)` at infinity), zero at `x` and at `kN`, `k ≠ 0, 1`, not zero. In
-Lean: start from `s(z) = sinc` of `PW_{1/N}` (M01, proof of `not_isUniquenessPW_of_finite`), which vanishes at `kN`, `k ≠ 0`, and move the zero `N` to `x` with `MemPW.exists_replace_zero`.
+Lean: start from the function `s` of `exists_sinc` (M01) for `PW_{1/N}`, which vanishes at `kN`, `k ≠ 0`, and move the zero `N` to `x` with `MemPW.exists_replace_zero`.
 *Printed density*: let `0 < A < 1/x`. For every `t ∈ (0, x)`, `#(Λ ∩ (t, x]) = 1 > A(x - t)`; so `(0, x) ⊆ S_A`, and the component of `S_A` that contains `(0, x)` has `sInf = 0` and `ediam ≥ x > 0`: its term is
 `(ediam/0)² = ∞`. Hence no `A < 1/x` is admissible and `bmDensityPosPrinted Λ ≥ ofReal(1/x) > ofReal M`.

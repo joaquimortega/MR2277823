@@ -1,18 +1,46 @@
-# M02 — Three lemmas on Hilbert spaces (`HilbertLemmas.lean`)
+# M02 — Lemmas on Hilbert spaces (`HilbertLemmas.lean`)
 
 **Depends on**: Mathlib only. **Used by**: M06, M08. Not in the paper: tools for the proofs of Theorems 2.2 and 2.3, which it quotes.
 
 ## 1. Compactness
 ```lean
+/-- Weak compactness of the balls of a Hilbert space, along an ultrafilter. -/
+theorem exists_tendsto_inner [CompleteSpace H] (𝒰 : Ultrafilter ι) {ψ : ι → H} {C : ℝ}
+    (h : ∀ i, ‖ψ i‖ ≤ C) :
+    ∃ φ : H, ‖φ‖ ≤ C ∧ ∀ k : H, Tendsto (fun i ↦ ⟪k, ψ i⟫_ℂ) 𝒰 (𝓝 ⟪k, φ⟫_ℂ) := by
+  let T : H → WeakDual ℂ H := fun x ↦ StrongDual.toWeakDual (InnerProductSpace.toDual ℂ H x)
+  obtain ⟨ℓ, hℓ, hlim⟩ := (WeakDual.isCompact_closedBall (𝕜 := ℂ) (E := H) 0 C).ultrafilter_le_nhds
+    (𝒰.map (fun i ↦ T (ψ i))) (by
+      rw [Ultrafilter.coe_map, le_principal_iff, mem_map]
+      refine Filter.univ_mem' fun i ↦ ?_
+      simpa [T, mem_closedBall_zero_iff] using h i)
+  refine ⟨(InnerProductSpace.toDual ℂ H).symm (WeakDual.toStrongDual ℓ), ?_, fun k ↦ ?_⟩
+  · simpa using hℓ
+  · have h1 : Tendsto (fun i ↦ T (ψ i) k) 𝒰 (𝓝 (ℓ k)) :=
+      ((WeakDual.continuous_eval continuous_id k).tendsto ℓ).comp hlim
+    have h2 := (Complex.continuous_conj.tendsto _).comp h1
+    convert h2 using 2
+    · simp [T, inner_conj_symm]
+    · rw [← inner_conj_symm]; congr 1
+      exact InnerProductSpace.toDual_symm_apply
+
 /-- If the finite subproblems of `⟪k i, f⟫ = a i` have solutions with `‖f‖ ≤ C`, then so has the
 whole problem. -/
 theorem exists_forall_inner_eq [CompleteSpace H] (k : ι → H) (a : ι → ℂ) {C : ℝ}
     (h : ∀ S : Finset ι, ∃ f : H, ‖f‖ ≤ C ∧ ∀ i ∈ S, ⟪k i, f⟫_ℂ = a i) :
-    ∃ f : H, ‖f‖ ≤ C ∧ ∀ i, ⟪k i, f⟫_ℂ = a i
+    ∃ f : H, ‖f‖ ≤ C ∧ ∀ i, ⟪k i, f⟫_ℂ = a i := by
+  classical
+  choose F hF hFa using h
+  obtain ⟨φ, hφ, hl⟩ := exists_tendsto_inner (Ultrafilter.of (atTop : Filter (Finset ι))) hF
+  refine ⟨φ, hφ, fun i ↦ tendsto_nhds_unique (hl (k i)) ?_⟩
+  refine tendsto_const_nhds.congr' ?_
+  filter_upwards [Ultrafilter.of_le _ (eventually_ge_atTop {i})] with S hS
+  exact (hFa S i (hS (by simp))).symm
 ```
+Both are already proved in the file (rv1), by Banach–Alaoglu along an ultrafilter. In words:
 For `S` finite let `K_S = {f : ‖f‖ ≤ C, ⟪k i, f⟫ = a i ∀ i ∈ S}`: nonempty by hypothesis, decreasing in `S`. The closed ball is weakly compact and `f ↦ ⟪k i, f⟫` is weakly continuous, so
 `⋂_S K_S ≠ ∅`. In Lean: transport to the dual by `InnerProductSpace.toDual ℂ H` (conjugate linear isometry onto; surjective since `H` is complete) and use `WeakDual.isCompact_closedBall`: the
-unknown is `ℓ = ⟪f, ·⟫`, with conditions `ℓ (k i) = conj (a i)`, closed in the weak-* topology (`WeakDual.eval_continuous`). `IsCompact.nonempty_iInter_of_directed_nonempty_isCompact_isClosed`.
+unknown is `ℓ = ⟪f, ·⟫`, with conditions `ℓ (k i) = conj (a i)`, closed in the weak-* topology (`WeakDual.continuous_eval`). `IsCompact.nonempty_iInter_of_directed_nonempty_isCompact_isClosed`.
 
 ## 2. Comparison for interpolation
 ```lean

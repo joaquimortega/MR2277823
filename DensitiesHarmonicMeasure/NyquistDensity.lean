@@ -30,7 +30,7 @@ theorem exists_eq_lowerCount (Λ : Set ℝ) (r : ℝ) :
   sorry
 
 /-- For a separated sequence the supremum in `upperCount` is a maximum. -/
-theorem exists_eq_upperCount (hΛ : IsSeparatedReal Λ) (hr : 0 < r) :
+theorem exists_eq_upperCount (hΛ : IsSeparatedReal Λ) (r : ℝ) :
     ∃ x : ℝ, ((Λ ∩ Ioo x (r + x)).encard : ℝ≥0∞) / ENNReal.ofReal r = upperCount Λ r := by
   sorry
 
@@ -80,7 +80,7 @@ theorem bnDensity_lattice (hD : 0 < D) :
 /-- If `D⁺_BN(Λ) < D`, then, seen from each of its points `b`, the sequence is contained in a
 sequence `γ` at bounded distance from the lattice `ℤ / D`, with `γ 0 = 0` and no other point near
 `0`. -/
-theorem exists_enumeration_of_bnUpperDensity_lt (hΛ : IsSeparatedReal Λ) (hD : 0 < D)
+theorem exists_enumeration_of_bnUpperDensity_lt (hΛ : IsSeparatedReal Λ)
     (h : bnUpperDensity Λ < ENNReal.ofReal D) :
     ∃ L δ : ℝ, 0 ≤ L ∧ 0 < δ ∧ ∀ b ∈ Λ, ∃ γ : ℤ → ℝ, γ 0 = 0 ∧ (∀ k, |γ k - k / D| ≤ L) ∧
       (∀ k, k ≠ 0 → δ ≤ |γ k|) ∧ ∀ a ∈ Λ, a ≠ b → ∃ k, k ≠ 0 ∧ γ k = a - b := by

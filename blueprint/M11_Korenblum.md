@@ -1,6 +1,6 @@
 # M11 — The first half of Theorem 2.5 (`Korenblum.lean`)
 
-**Paper**: Theorem 2.5, pp. 71–72 (quoted from Korenblum and Seip, with a sketch of a proof by Bruna and Massaneda). **Depends on**: M10, `HMD.Disc`. **Used by**: M13. The other half (`Λ` a uniqueness set ⟹ `D_K(Λ) ≥ τ`, i.e. the construction of functions with prescribed zeros) is **not** formalized.
+**Paper**: Theorem 2.5, pp. 71–72 (quoted from Korenblum and Seip, with a sketch of a proof by Bruna and Massaneda). **Depends on**: M09 (only `exists_enorm_sq_le_setLIntegral`), M10, `HMD.Disc`. **Used by**: M13. The other half (`Λ` a uniqueness set ⟹ `D_K(Λ) ≥ τ`, i.e. the construction of functions with prescribed zeros) is **not** formalized.
 
 The sketch in the paper gives the result up to constants, and one step is wrong: `g(0, y, F(E)) ≥ c(1-|y|)` fails for `y` near the boundary of `F(E)` and near its corners (NOTEBOOK). The proof below is new as far as we know; it is short and gives the sharp constant. Idea: apply the maximum principle to
 `log|f| + ∑_a log 1/|φ_a|` in the domain `Ω = {1 - |z| > c(d(z,E)+η)^{1+ε}}`, which contains the flower and is tangent to the circle at `E`, so that the Green function of `Ω` is comparable to that of `𝔻` on the flower with constant `1 + O(c)`; all harmonic majorants are explicit Poisson integrals. No harmonic measure, no
@@ -16,12 +16,22 @@ theorem poissonInt_zero (u : ℂ → ℝ) : poissonInt u 0 = Real.circleAverage 
 
 /-- A Poisson integral is the real part of a holomorphic function. -/
 theorem exists_re_eq_poissonInt (hu : CircleIntegrable u 0 1) :
-    ∃ G : ℂ → ℂ, DifferentiableOn ℂ G 𝔻 ∧ ∀ z ∈ 𝔻, (G z).re = poissonInt u z
+    ∃ G : ℂ → ℂ, DifferentiableOn ℂ G 𝔻 ∧ ∀ z ∈ 𝔻, (G z).re = poissonInt u z := by
+  have hu' : CircleIntegrable (fun ζ ↦ (u ζ : ℂ)) 0 1 := by
+    simp only [CircleIntegrable, intervalIntegrable_iff] at hu ⊢
+    exact Complex.ofRealCLM.integrable_comp hu
+  have hs : ∀ z ∈ ball (0 : ℂ) 1, z ∉ sphere (0 : ℂ) |1| := fun z hz h ↦ by
+    rw [abs_one, mem_sphere_zero_iff_norm] at h
+    exact (mem_ball_zero_iff.1 hz).ne h
+  refine ⟨_, (differentiableOn_circleAverage_herglotzRieszKernel_smul hu').mono hs, fun z hz ↦ ?_⟩
+  rw [re_circleAverage_herglotzRieszKernel_smul hu (hs z hz), poissonInt,
+    ← poissonKernel_eq_re_herglotzRieszKernel]
+  rfl
 
 /-- If `u ≥ 0` and `u ≥ m` at almost all points of the circle at distance at most `2 (1 - |z|)`
 from `z`, then the Poisson integral of `u` at `z` is at least `m / (4π)`. -/
 theorem le_poissonInt (hu : CircleIntegrable u 0 1) (h0 : ∀ ζ ∈ sphere (0 : ℂ) 1, 0 ≤ u ζ)
-    (hz : z ∈ 𝔻) {m : ℝ} (hm : 0 ≤ m)
+    (hz : z ∈ 𝔻) {m : ℝ}
     (h : ∀ᵐ θ : ℝ, ‖circleMap 0 1 θ - z‖ ≤ 2 * (1 - ‖z‖) → m ≤ u (circleMap 0 1 θ)) :
     m / (4 * Real.pi) ≤ poissonInt u z
 
@@ -30,26 +40,26 @@ theorem poissonInt_log_infDist_le (hE : (E : Set ℂ) ⊆ sphere 0 1) (hne : E.N
     poissonInt (fun ζ ↦ Real.log (infDist ζ E)) z ≤ Real.log (infDist z E)
 ```
 * `poissonKernel 0 z ζ = (|ζ|² - |z|²)/|ζ - z|²`; at `z = 0`, `|ζ| = 1`, it is `1`.
-* `exists_re_eq_poissonInt`: `G(z) = circleAverage (fun ζ ↦ herglotzRieszKernel 0 z ζ * u ζ) 0 1 = (1/2π)∫ (e^{iθ}+z)/(e^{iθ}-z) u(e^{iθ}) dθ`; `poissonKernel_eq_re_herglotzRieszKernel`; `Re` commutes with the integral. Holomorphic: differentiation under the integral sign
+* `exists_re_eq_poissonInt` (already proved in the file, by rv2): `G(z) = circleAverage (fun ζ ↦ herglotzRieszKernel 0 z ζ * u ζ) 0 1 = (1/2π)∫ (e^{iθ}+z)/(e^{iθ}-z) u(e^{iθ}) dθ`; `poissonKernel_eq_re_herglotzRieszKernel`; `Re` commutes with the integral. Holomorphic: differentiation under the integral sign
   (`hasDerivAt_integral_of_dominated_loc_of_deriv_le`; the `z`-derivative `2e^{iθ}/(e^{iθ}-z)²` is bounded by `2/(1-r)²` on `|z| < r`), or Tau Ceti `Complex.Herglotz.Basic` (`differentiableOn_herglotzTransform`).
 * `le_poissonInt`: `δ = 1-|z| ∈ (0,1]`, `z* = z/|z|` (or `1` if `z = 0`), `z* = e^{iα}`. If `|θ - α| ≤ δ`, `|e^{iθ} - z| ≤ |e^{iθ}-e^{iα}| + δ ≤ 2δ`, and `P_z = (1-|z|²)/|e^{iθ}-z|² ≥ δ/(4δ²)`. The arc has length `2δ ≤ 2 < 2π`. So `P[u](z) ≥ (1/2π)·2δ·(1/4δ)·m = m/4π`.
-  (Integrate over `(α - π, α + π)`; `P_z u` is integrable, `P_z` being continuous and bounded.)
+  (Write it as `P_z u ≥ u/(4δ) ≥ m/(4δ)` on the arc, so `m` may have any sign; `P_z u ≥ 0` elsewhere. Integrate over `(α - π, α + π)`; `P_z u` is integrable, `P_z` being continuous and bounded.)
 * `poissonInt_log_infDist_le`: let `e ∈ E` with `infDist z E = |z - e|` (`E` finite, `IsCompact.exists_infDist_eq_dist`). `log d(ζ,E) ≤ log|ζ - e|` for `ζ ∉ E` (a.e.), `P_z ≥ 0`, so `P[log d](z) ≤ P[log|·-e|](z) = log|z - e|` by `circleAverage_poissonKernel_smul_log₀`.
 
 ## 2. The growth of `f` in mean
 ```lean
 /-- The growth of `f ∈ B_τ`, in mean: `log |f(z)| ≤ τ log 1/(1-|z|) + P[u](z)` with `u ≥ 0`
 integrable on the circle. -/
-theorem exists_log_norm_le (hτ : 0 < τ) (hf : MemBergman τ f) :
+theorem exists_log_norm_le (hf : MemBergman τ f) :
     ∃ u : ℂ → ℝ, CircleIntegrable u 0 1 ∧ (∀ ζ, 0 ≤ u ζ) ∧
       ∀ z ∈ 𝔻, f z ≠ 0 → Real.log ‖f z‖ ≤ τ * Real.log (1 / (1 - ‖z‖)) + poissonInt u z
 ```
-Let `N = ‖f‖²`, `δ = 1-|z|`, `B = D(z, δ/2)`. As in M09, `|f(z)|² ≤ C₀ δ^{-2-(2τ-1)}∫_B|f|²dm`, that is `|f(z)|²δ^{2τ} ≤ C₀δ^{-1}∫_B|f|²dm`. For `ζ ∈ 𝕋` define
+Let `N = ‖f‖²`, `δ = 1-|z|`, `B = D(z, δ/2)`. By `exists_enorm_sq_le_setLIntegral`, `|f(z)|² ≤ C₀ δ^{-2-(2τ-1)}∫_B|f|²dm`, that is `|f(z)|²δ^{2τ} ≤ C₀δ^{-1}∫_B|f|²dm`. For `ζ ∈ 𝕋` define
 `A(ζ) = ∫_{w∈𝔻, |w-ζ| ≤ 5(1-|w|)} |f(w)|²(1-|w|)^{-1} dm(w) ∈ [0,∞]`.
-(i) *`A` is integrable*: by Tonelli `∫_𝕋 A|dζ| = ∫|f|²(1-|w|)^{-1}·|{ζ : |ζ-w| ≤ 5(1-|w|)}| dm(w) ≤ C N`: the set is contained in an arc of length `≤ C(1-|w|)` (`|ζ - ζ'| ≤ 10(1-|w|)` for two of its points, and `|e^{iθ}-e^{iθ'}| ≥ (2/π)|θ-θ'|` for `|θ-θ'| ≤ π`). So `A < ∞` a.e.
+(i) *`A` is integrable*: by Tonelli `∫_𝕋 A|dζ| = ∫|f|²(1-|w|)^{-1}·|{ζ : |ζ-w| ≤ 5(1-|w|)}| dm(w) ≤ C N`: let `s = 1-|w|`; on the set `1 ≤ 25s²/|ζ-w|²`, and since the Poisson kernel has mean `1` (`InnerProductSpace.HarmonicOnNhd.circleAverage_poissonKernel_smul` with `f = 1`), `∫_0^{2π}dθ/|e^{iθ}-w|² = 2π/(1-|w|²) ≤ 2π/s`; so its measure is `≤ 50πs`. So `A < ∞` a.e. on `(0,2π]`, and a.e. on `ℝ` because the exceptional set is `2π`-periodic (countable union of translates).
 (ii) *If `ζ ∈ 𝕋`, `|ζ-z| ≤ 2δ` and `w ∈ B`*, then `1-|w| ≥ δ/2`, `|w-ζ| ≤ 5δ/2 ≤ 5(1-|w|)`, `(1-|w|)^{-1} ≥ 2/(3δ)`: so `δ^{-1}∫_B|f|²dm ≤ (3/2)A(ζ)`, and `|f(z)|²δ^{2τ} ≤ C₁A(ζ)`.
-Put `u(ζ) = 2π log(1 + C₁A(ζ))` where `A(ζ) < ∞`, `0` otherwise. `0 ≤ u ≤ 2πC₁A`: integrable. For a.e. `ζ` with `|ζ-z| ≤ 2δ`: `2 log|f(z)| + 2τ log δ ≤ log(1+C₁A(ζ)) = u(ζ)/2π`. Let `m = 4π max(0, log|f(z)| + τ log δ)`: `m ≤ u(ζ)`; by `le_poissonInt` `m/4π ≤ P[u](z)`. ∎
-(`u` must be measurable: `A` is, by `Measurable.lintegral_prod_right'`; use `(1-|w|)^{2τ-2}` as the total weight.)
+Put `u(ζ) = 2π log(1 + C₁(A ζ).toReal)` (value `0` where `A = ∞`). `0 ≤ u ≤ 2πC₁A`: integrable. For a.e. `ζ` with `|ζ-z| ≤ 2δ`: `2 log|f(z)| + 2τ log δ ≤ log(1+C₁A(ζ)) = u(ζ)/2π`. Let `m = 4π max(0, log|f(z)| + τ log δ)`: `m ≤ u(ζ)`; by `le_poissonInt` `m/4π ≤ P[u](z)`. ∎
+(`u` must be measurable: `A` is, by `Measurable.lintegral_prod_right'`; use `(1-|w|)^{2τ-2}` as the total weight, and replace `f` by `𝔻.indicator f`, since `f` is arbitrary outside `𝔻`.)
 
 ## 3. The Green potentials
 ```lean
@@ -64,7 +74,7 @@ small, `∑ log 1/ρ(z, a)` is at most the Poisson integral of a function of mea
 theorem exists_sum_green_le {ε : ℝ} (hε : 0 < ε) (hε1 : ε ≤ 1) :
     ∃ C c₀ : ℝ, 0 < C ∧ 0 < c₀ ∧ ∀ c ∈ Ioc 0 c₀, ∀ E : Finset ℂ, E.Nonempty →
       (E : Set ℂ) ⊆ sphere 0 1 → ∀ S : Finset ℂ, (∀ a ∈ S, a ∈ flower E) →
-      ∀ η : ℝ, 0 < η → η ≤ 1 → (∀ a ∈ S, η ≤ 1 - ‖a‖) →
+      ∀ η : ℝ, 0 < η → (∀ a ∈ S, η ≤ 1 - ‖a‖) →
       (∀ a ∈ S, a ∈ petal E c η ε) ∧
       ∃ v : ℂ → ℝ, CircleIntegrable v 0 1 ∧
         Real.circleAverage v 0 1 ≤ C * c * ∑ a ∈ S, (1 - ‖a‖) ∧
@@ -77,8 +87,8 @@ Put `d = d(·,E)`, `t = 1-|a|` for `a ∈ S`. *For `a` in the flower*, `d(a,E) �
 *(c) Majorant.* `v_a(ζ) = C₂ c (d(ζ)+η)^{1+ε} t/|1-āζ|²` on `𝕋`. Let `|ζ-z| ≤ 2δ`, `ζ ∈ 𝕋`. `|d(ζ)-d(z)| ≤ 2δ ≤ 18c(d(z)+η) ≤ ½(d(z)+η)` if `c ≤ 1/36`, so `(d(ζ)+η)^{1+ε} ≥ ¼(d(z)+η)^{1+ε}`, i.e. `c(d(ζ)+η)^{1+ε} ≥ δ/4`. `|1-āζ| ≤ |1-āz| + 2δ ≤ 3|1-āz|` (`δ ≤ 1-|z||a| ≤ |1-āz|`). So
 `v_a(ζ) ≥ (C₂/36)δt/|1-āz|²`. By `le_poissonInt`, `P[v_a](z) ≥ (C₂/144π)δt/|1-āz|² ≥ green a z` for `C₂ = 1152π`.
 *(d) Mean.* `|1-āζ| = |ζ-a|` on `𝕋`, and `t ≤ |ζ-a|`; `d(ζ) ≤ |ζ-a| + d(a) ≤ 3|ζ-a|`, `η ≤ t ≤ |ζ-a|`: `d(ζ)+η ≤ 4|ζ-a|`. So `v_a(ζ) ≤ 16C₂ct|ζ-a|^{ε-1}`. If `a* = a/|a|`, `|ζ-a*| ≤ |ζ-a|+t ≤ 2|ζ-a|`, so `|ζ-a|^{ε-1} ≤ 2|ζ-a*|^{ε-1}` (`0 < ε ≤ 1`), and
-`(1/2π)∫_𝕋|ζ-a*|^{ε-1} = (1/2π)∫_{-π}^{π}|e^{iθ}-1|^{ε-1}dθ ≤ (1/π)∫_0^π (2θ/π)^{ε-1}dθ = 1/ε·(…) =: I_ε < ∞`. (At `ζ = a*`, `0^{ε-1}` is `0` in Lean for `ε < 1`: a null set; `a ≠ 0` may be needed to define `a*`: if `a = 0`, `|ζ-a| = 1`.) So the mean of `v_a` is at most `C c t`, `C = 32C₂I_ε`. Take `v = ∑_{a∈S}v_a`
-(continuous on `𝕋`, since `|1-āζ| ≥ t > 0`, so circle integrable), and `P` is additive (finite sums of integrable functions). `c₀ = 1/200`. ∎
+`(1/2π)∫_𝕋|ζ-a*|^{ε-1} = (1/2π)∫_{-π}^{π}|e^{iθ}-1|^{ε-1}dθ ≤ (1/π)∫_0^π (2θ/π)^{ε-1}dθ = 1/ε·(…) =: I_ε < ∞`. (At `ζ = a*`, `0^{ε-1}` is `0` in Lean for `ε < 1`: a null set; if `a = 0` take `a* = 1`: `|ζ-a*| ≤ 2 = 2|ζ-a|`, the same estimate.) So the mean of `v_a` is at most `C c t`, `C = 32C₂I_ε`. Take `v = ∑_{a∈S}v_a`
+(continuous on `𝕋`, since `|1-āζ| ≥ t > 0`, so circle integrable), and `P` is additive (finite sums of integrable functions). `c₀ = 1/200`. If `S = ∅` take `v = 0`; otherwise `η ≤ 1-|a| ≤ 1`. ∎
 
 ## 4. The estimate
 ```lean

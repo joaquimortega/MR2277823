@@ -5,6 +5,7 @@ Authors: Joaquim Ortega-Cerdà
 -/
 module
 
+public import DensitiesHarmonicMeasure.Bergman
 public import DensitiesHarmonicMeasure.Entropy
 public import HarmonicMeasureDensities.Disc
 
@@ -40,12 +41,21 @@ theorem poissonInt_zero (u : ℂ → ℝ) : poissonInt u 0 = Real.circleAverage 
 /-- A Poisson integral is the real part of a holomorphic function. -/
 theorem exists_re_eq_poissonInt (hu : CircleIntegrable u 0 1) :
     ∃ G : ℂ → ℂ, DifferentiableOn ℂ G 𝔻 ∧ ∀ z ∈ 𝔻, (G z).re = poissonInt u z := by
-  sorry
+  have hu' : CircleIntegrable (fun ζ ↦ (u ζ : ℂ)) 0 1 := by
+    simp only [CircleIntegrable, intervalIntegrable_iff] at hu ⊢
+    exact Complex.ofRealCLM.integrable_comp hu
+  have hs : ∀ z ∈ ball (0 : ℂ) 1, z ∉ sphere (0 : ℂ) |1| := fun z hz h ↦ by
+    rw [abs_one, mem_sphere_zero_iff_norm] at h
+    exact (mem_ball_zero_iff.1 hz).ne h
+  refine ⟨_, (differentiableOn_circleAverage_herglotzRieszKernel_smul hu').mono hs, fun z hz ↦ ?_⟩
+  rw [re_circleAverage_herglotzRieszKernel_smul hu (hs z hz), poissonInt,
+    ← poissonKernel_eq_re_herglotzRieszKernel]
+  rfl
 
 /-- If `u ≥ 0` and `u ≥ m` at almost all points of the circle at distance at most `2 (1 - |z|)`
 from `z`, then the Poisson integral of `u` at `z` is at least `m / (4π)`. -/
 theorem le_poissonInt (hu : CircleIntegrable u 0 1) (h0 : ∀ ζ ∈ sphere (0 : ℂ) 1, 0 ≤ u ζ)
-    (hz : z ∈ 𝔻) {m : ℝ} (hm : 0 ≤ m)
+    (hz : z ∈ 𝔻) {m : ℝ}
     (h : ∀ᵐ θ : ℝ, ‖circleMap 0 1 θ - z‖ ≤ 2 * (1 - ‖z‖) → m ≤ u (circleMap 0 1 θ)) :
     m / (4 * Real.pi) ≤ poissonInt u z := by
   sorry
@@ -59,7 +69,7 @@ theorem poissonInt_log_infDist_le (hE : (E : Set ℂ) ⊆ sphere 0 1) (hne : E.N
 
 /-- The growth of `f ∈ B_τ`, in mean: `log |f(z)| ≤ τ log 1/(1-|z|) + P[u](z)` with `u ≥ 0`
 integrable on the circle. -/
-theorem exists_log_norm_le (hτ : 0 < τ) (hf : MemBergman τ f) :
+theorem exists_log_norm_le (hf : MemBergman τ f) :
     ∃ u : ℂ → ℝ, CircleIntegrable u 0 1 ∧ (∀ ζ, 0 ≤ u ζ) ∧
       ∀ z ∈ 𝔻, f z ≠ 0 → Real.log ‖f z‖ ≤ τ * Real.log (1 / (1 - ‖z‖)) + poissonInt u z := by
   sorry
@@ -75,7 +85,7 @@ small, `∑ log 1/ρ(z, a)` is at most the Poisson integral of a function of mea
 theorem exists_sum_green_le {ε : ℝ} (hε : 0 < ε) (hε1 : ε ≤ 1) :
     ∃ C c₀ : ℝ, 0 < C ∧ 0 < c₀ ∧ ∀ c ∈ Ioc 0 c₀, ∀ E : Finset ℂ, E.Nonempty →
       (E : Set ℂ) ⊆ sphere 0 1 → ∀ S : Finset ℂ, (∀ a ∈ S, a ∈ flower E) →
-      ∀ η : ℝ, 0 < η → η ≤ 1 → (∀ a ∈ S, η ≤ 1 - ‖a‖) →
+      ∀ η : ℝ, 0 < η → (∀ a ∈ S, η ≤ 1 - ‖a‖) →
       (∀ a ∈ S, a ∈ petal E c η ε) ∧
       ∃ v : ℂ → ℝ, CircleIntegrable v 0 1 ∧
         Real.circleAverage v 0 1 ≤ C * c * ∑ a ∈ S, (1 - ‖a‖) ∧

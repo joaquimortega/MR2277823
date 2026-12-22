@@ -10,7 +10,7 @@ A survey. It defines several densities and quotes one theorem for each. Its own 
 | Theorem 2.1 (Beurling–Malliavin) | **not formalized**; weak form by Jensen's formula (`liminf n_Λ(r)/2r > τ` ⟹ uniqueness), and `D⁺_BN < τ` ⟹ not uniqueness | M07, M06 |
 | Theorem 2.2 (Beurling, sampling) | proved | M08 |
 | Theorem 2.3 (Beurling, interpolation) | proved | M06 |
-| Theorem 2.4 (Seip) | only: interpolating ⟹ `D⁺_S ≤ τ` | M09 |
+| Theorem 2.4 (Seip) | only: interpolating ⟹ `D⁺_S ≤ τ`; the half on sampling is not even stated | M09 |
 | Theorem 2.5 (Korenblum, Seip) | first half proved, with the sharp constant: `D_K(Λ) > τ` ⟹ uniqueness | M10, M11 |
 | Theorem 2.6 (Marco, Massaneda, Ortega-Cerdà) | not repeated here: proved in the formalization of MR2006561 (`MMO.theoremA_top`, `MMO.theoremB`) | – |
 | Theorem 3.1 (Garnett, Gehring, Jones) | proved | M12 |
@@ -35,7 +35,7 @@ No result is assumed: there are no hypotheses standing for quoted theorems.
 | M08 | `Sampling` | Theorem 2.2 | M01, M02, M03, M07 |
 | M09 | `Bergman` | part of Theorem 2.4 | HMD |
 | M10 | `Entropy` | `κ̂(E)` and the mean of `log 1/d(·,E)` | Defs |
-| M11 | `Korenblum` | first half of Theorem 2.5 | M10, HMD |
+| M11 | `Korenblum` | first half of Theorem 2.5 | M09 (mean value bound), M10, HMD |
 | M12 | `GarnettGehringJones` | Theorem 3.1 | HMD, CI |
 | M13 | `Main` | Theorem 3.2, wrong constants | all |
 

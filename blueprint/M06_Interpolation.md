@@ -5,7 +5,7 @@
 ## 1. Sufficiency
 ```lean
 /-- The sufficient condition of Theorem 2.3. -/
-theorem isInterpolatingPW_of_bnUpperDensity_lt (hτ : 0 < τ) (hΛ : IsSeparatedReal Λ)
+theorem isInterpolatingPW_of_bnUpperDensity_lt (hΛ : IsSeparatedReal Λ)
     (h : bnUpperDensity Λ < ENNReal.ofReal τ) : IsInterpolatingPW τ Λ
 ```
 Choose `D` with `D⁺_BN(Λ) < D < τ`, `D > 0`, and `ε = τ - D`. Let `L, δ` be the constants of `exists_enumeration_of_bnUpperDensity_lt` for `D`, and `C` that of `exists_lagrange` for `D, L, δ, ε`.
@@ -21,7 +21,7 @@ For `b ∈ S` let `γ^b` be the enumeration of `Λ - b`; let `N` be so large tha
 ```lean
 /-- If `Λ` is interpolating, the problems `f(b) = 1`, `f = 0` on `Λ \ {b}` have solutions with
 uniformly bounded norms (open mapping theorem). -/
-theorem exists_dual_of_isInterpolatingPW (hτ : 0 < τ) (h : IsInterpolatingPW τ Λ) :
+theorem exists_dual_of_isInterpolatingPW (hτ : 0 ≤ τ) (h : IsInterpolatingPW τ Λ) :
     ∃ C : ℝ, 0 ≤ C ∧ ∀ b ∈ Λ, ∃ φ : PWDensity τ, ‖φ‖ ≤ C ∧ pwFun τ φ b = 1 ∧
       ∀ a ∈ Λ, a ≠ b → pwFun τ φ a = 0
 ```
@@ -44,14 +44,14 @@ theorem theorem2_3 (hτ : 0 < τ) (hΛ : IsSeparatedReal Λ) :
 ```
 Let `C` be the constant of section 2, `e_k` the basis of `exists_latticeBasis`, `k_a = evalVec τ a`, of norm `√(2πτ)`. For `a ∈ ℝ`, `⟪e_k, k_a⟫ = (2πτ)^{-1/2} ⟪evalVec τ (k/τ), evalVec τ a⟫ = (2πτ)^{-1/2} ∫_{-πτ}^{πτ} e^{is(k/τ - a)} ds`, of modulus
 `≤ (2πτ)^{-1/2} · 2/|k/τ - a|`. So for `R > 0`, `∑_{|k/τ - a| ≥ R} |⟪e_k, k_a⟫|² ≤ (4/2πτ) ∑_{|k/τ-a|≥R} |k/τ - a|^{-2} ≤ C'/R` for `R ≥ 1/τ`, uniformly in `a`.
-Fix `η ∈ (0,1)` and `R` with `C √(C'/R) ≤ η`. Let `J = (x, x + r)`, `S = Λ ∩ J` (finite, `n` points) and `J' = {k : k/τ ∈ (x - R, x + r + R)}`, `#J' ≤ τ(r + 2R) + 1` (M03, `abs_ncard_lattice_sub_le`). For `a ∈ S`,
+Fix `η ∈ (0,1)` and `R` with `C √(C'/R) ≤ η`. Let `J = (x, x + r)`, `S = Λ ∩ J` (finite, `n` points) and `J' = {k : k/τ ∈ (x - R, x + r + R)}`, `#J' ≤ τ(r + 2R) + 1` (M03, `abs_ncard_lattice_sub_le`; `TauCeti.paleyWienerFunction_cexp_mul` gives `⟪evalVec x, evalVec a⟫` explicitly). For `a ∈ S`,
 `‖k_a - ∑_{k∈J'}⟪e_k,k_a⟫e_k‖² = ∑_{k∉J'}|⟪e_k,k_a⟫|² ≤ C'/R`. With `F_b = φ_b` of section 2, `card_mul_le_of_biorthogonal` gives `n(1 - η) ≤ τ(r + 2R) + 1`. So `n(x, r) ≤ (τ/(1-η)) r + C''` for all `x, r`, and
 `D⁺_BN ≤ τ/(1-η)` by `bnUpperDensity_le_of_forall`; let `η → 0`. ∎ `theorem2_3` puts both together.
 
 ## 4. Not a uniqueness set
 ```lean
 /-- A separated sequence with `D⁺_BN(Λ) < τ` is not a uniqueness set for `PW_τ`. -/
-theorem not_isUniquenessPW_of_bnUpperDensity_lt (hτ : 0 < τ) (hΛ : IsSeparatedReal Λ)
+theorem not_isUniquenessPW_of_bnUpperDensity_lt (hΛ : IsSeparatedReal Λ)
     (h : bnUpperDensity Λ < ENNReal.ofReal τ) : ¬ IsUniquenessPW τ Λ
 ```
 Choose `x ∉ Λ` (`Λ` is countable, or separated so not all of `ℝ`). `Λ' = Λ ∪ {x}` is separated (`Λ` is closed and discrete, so `d(x, Λ) > 0`: if `Λ` is `δ`-separated at most one point is in `(x - δ/2, x + δ/2)`), and `D⁺(Λ') = D⁺(Λ) < τ` since the

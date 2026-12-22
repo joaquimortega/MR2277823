@@ -18,8 +18,7 @@ Suppose `f ≠ 0`. *Centre*: there is `x₀ ∈ ℝ` with `f(x₀) ≠ 0` (other
 (`circleAverage` of `z ↦ |Im z|` on `|z| = R` is `2R/π`. `log|f| ≤ log M + πt|Im z|` pointwise where `f ≠ 0`; where `f(z) = 0`, `Real.log 0 = 0`: choose `M ≥ 1`.)
 *Lower bound of the sum*. Let `K ∈ ℕ`, `K ≥ 1`, `R = K/D + L'`, and `T = {γ_k : |k| ≤ K}`: `2K + 1` different zeros, `0 < |γ_k| ≤ |k|/D + L' ≤ R`. `∑ log(R/|γ_k|) ≥ 2∑_{k=1}^{K} log(R/(k/D + L'))` (drop `k = 0`, nonnegative). As `k ↦ log(k/D + L')` is
 increasing, `∑_{k=1}^{K} log(R/(k/D+L')) ≥ ∫_1^{K} … `; more simply: `R/(k/D+L') = (K + DL')/(k + DL') `, and with `q = ⌈DL'⌉`, `(K + DL')/(k + DL') ≥ (K + q)/(k + q)` (as `K ≥ k`, the quotient decreases when the same number is added). So
-`∑_{k=1}^K ≥ K log(K+q) - log((K+q)!/q!) ≥ K log(K + q) - log((K+q)!) ≥ K log(K+q) - (K+q) log(K+q) + (K + q) - log(K+q) - 1 ≥ K - (q+1) log(K+q) - 1` by `n! ≤ e·n·(n/e)^n`-type Stirling bound (`log n! ≤ n log n - n + log n + 1`; elementary: `∑_{j≤n} log j ≤ ∫_1^{n+1}` or `Nat.factorial_lt`,
-`Stirling`). Hence `2K - O(log K) ≤ 2tR + C = 2tK/D + O(1)`. Divide by `K → ∞`: `1 ≤ t/D`, contradiction with `t < D`. ∎
+`∑_{k=1}^K ≥ K log(K+q) - log((K+q)!/q!) ≥ K log(K + q) - log((K+q)!) ≥ K log(K+q) - (K+q) log(K+q) + (K + q) - log(K+q) - 1 ≥ K - (q+1) log(K+q) - 1` by `n! ≤ e·n·(n/e)^n`-type Stirling bound (`log n! ≤ n log n - n + log n + 1`; section 4). Hence `2K - O(log K) ≤ 2tR + C = 2tK/D + O(1)`. Divide by `K → ∞`: `1 ≤ t/D`, contradiction with `t < D`. ∎
 
 ## 2. Beurling's inequality
 ```lean
@@ -51,5 +50,33 @@ theorem isUniquenessPW_of_lt_liminf (hτ : 0 ≤ τ)
 Let `f ∈ PW_τ`, `f = 0` on `Λ`, `f ≠ 0`. `f` is bounded on `ℝ` by its type bound at real points, `|f(z)| ≤ M e^{πτ|Im z|}`. Choose `D > τ` (`D > 0`) and `r₀` with `#(Λ ∩ [-r, r]) ≥ 2Dr` for `r ≥ r₀`. If some `Λ ∩ [-r, r]` is infinite, `Λ` has an accumulation point and `f = 0`
 (`isUniquenessPW_of_accPt`). Otherwise use Jensen as in section 1, with the zero at `0`, if any, removed: let `f(z) = z^m g(z)`, `g(0) ≠ 0` (or divide by `z^m` with `AnalyticAt` order; or translate to a real `x₀` with `f(x₀) ≠ 0`: `#(Λ ∩ [x₀ - r, x₀ + r]) ≥ 2D(r - |x₀|)`, which is simpler). With
 `n(s)` the number of zeros in `0 < |ζ - x₀| ≤ s`, `∑ log(R/|ζ - x₀|) = ∫_0^R n(s)/s ds ≥ ∫_{r₁}^R (2D(s - |x₀|))/s ds = 2DR - O(log R)`, and it is `≤ 2τR + O(1)`. So `D ≤ τ`, contradiction. ∎
-*To avoid the integral*: enumerate the zeros by increasing `|ζ - x₀|`: the `j`-th one satisfies `|ζ_j - x₀| ≤ j/(2D) + C`, and the sum is estimated as in section 1 with `log((J + q)/(j + q))`. A common private lemma: *if `f(0) ≠ 0`, `|f(z)| ≤ M e^{πt|Im z|}`, and for each `J` there are `J`
-different zeros `ζ_1, …, ζ_J` with `0 < |ζ_j| ≤ j/(2D) + C`, then `D ≤ t`*. Both sections use it.
+(Both sections are proved through the common lemma below, without integrals.)
+
+## 4. The common lemma of sections 1 and 3 (prove it first)
+```lean
+private theorem le_of_forall_exists_zeros {t D C M : ℝ} (hD : 0 < D) (hC : 0 ≤ C)
+    (hf : Differentiable ℂ f) (h0 : f 0 ≠ 0)
+    (hM : ∀ z : ℂ, ‖f z‖ ≤ M * Real.exp (Real.pi * t * |z.im|))
+    (hz : ∀ J : ℕ, ∃ ζ : ℕ → ℂ, InjOn ζ (Iio J) ∧
+      ∀ j < J, f (ζ j) = 0 ∧ ‖ζ j‖ ≤ (j + 1) / (2 * D) + C) : D ≤ t
+```
+*Proof* (no sign of `t` is needed). `R = J/(2D) + C`, `q = ⌈2DC⌉₊`. Jensen: `∑_{j=1}^{J} log((J+2DC)/(j+2DC)) + log|f(0)| ≤ log(max M 1) + 2tR`. Each term is `≥ log((J+q)/(j+q)) ≥ 0`, and by F6 the sum is `≥ J - (q+1)log(J+q) - 1` (also checked numerically for
+`q < 30`, `J ≤ 500`). Since `2tR = tJ/D + 2tC`, division by `J → ∞` gives `1 ≤ t/D`.
+§1: after translation the zeros `γ_0, γ_1, γ_{-1}, γ_2, …` satisfy the hypothesis with `C = L + |x₀|`. §3: `C = |x₀| + r₀`, because `#(Λ ∩ [x₀-r, x₀+r]) ≥ 2D(r-|x₀|)` for `r ≥ |x₀| + r₀`; take `r = |x₀| + r₀ + j/(2D)`.
+The bound of the factorial (compiled by rv1):
+```lean
+private theorem log_factorial_le (n : ℕ) (hn : 1 ≤ n) :
+    Real.log (n.factorial) ≤ n * Real.log n - n + Real.log n + 1 := by
+  induction n, hn using Nat.le_induction with
+  | base => simp
+  | succ n hn ih =>
+    have hn' : (0 : ℝ) < n := by exact_mod_cast hn
+    have h := Real.one_sub_inv_le_log_of_pos (x := (n + 1) / n) (by positivity)
+    rw [Real.log_div (by positivity) (by positivity)] at h
+    rw [Nat.factorial_succ]; push_cast
+    rw [Real.log_mul (by positivity) (by positivity)]
+    have h2 : (n + 1 : ℝ) * (1 - ((n + 1) / n : ℝ)⁻¹) = 1 := by field_simp; ring
+    have h3 := mul_le_mul_of_nonneg_left h (by positivity : (0 : ℝ) ≤ n + 1)
+    rw [h2] at h3
+    nlinarith
+```

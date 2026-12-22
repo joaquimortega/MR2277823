@@ -7,6 +7,7 @@ module
 
 public import DensitiesHarmonicMeasure.NyquistDensity
 public import DensitiesHarmonicMeasure.PaleyWiener
+public import TauCeti.Analysis.Complex.HolomorphicFunctions.Montel.Basic
 
 /-!
 # Functions of exponential type bounded on the real line (M07)

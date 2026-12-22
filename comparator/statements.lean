@@ -59,7 +59,7 @@ section
 variable {Λ : Set ℝ} {τ : ℝ}
 
 /-- A separated sequence with `D⁺_BN(Λ) < τ` is not a uniqueness set for `PW_τ`. -/
-theorem not_isUniquenessPW_of_bnUpperDensity_lt (hτ : 0 < τ) (hΛ : IsSeparatedReal Λ)
+theorem not_isUniquenessPW_of_bnUpperDensity_lt (hΛ : IsSeparatedReal Λ)
     (h : bnUpperDensity Λ < ENNReal.ofReal τ) : ¬ IsUniquenessPW τ Λ := by sorry
 
 end

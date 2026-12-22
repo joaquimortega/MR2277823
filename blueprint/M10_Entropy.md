@@ -30,19 +30,38 @@ theorem entropy_nonneg (hE : (E : Set ℂ) ⊆ sphere 0 1) : 0 ≤ entropy E
 
 ## 2. The mean of `log 1/d(ζ, E)`
 ```lean
-theorem circleIntegrable_log_infDist (hE : (E : Set ℂ) ⊆ sphere 0 1) (hne : E.Nonempty) :
-    CircleIntegrable (fun ζ ↦ Real.log (infDist ζ E)) 0 1
+theorem circleIntegrable_log_infDist (E : Finset ℂ) :
+    CircleIntegrable (fun ζ ↦ Real.log (infDist ζ E)) 0 1 := by
+  rcases E.eq_empty_or_nonempty with rfl | hne
+  · simp [CircleIntegrable]
+  have hi : ∀ e : ℂ, CircleIntegrable (fun ζ ↦ Real.log ‖ζ - e‖) 0 1 := fun e ↦
+    MeromorphicOn.circleIntegrable_log_norm (f := fun z ↦ z - e) (by fun_prop)
+  have hsum : CircleIntegrable (fun ζ ↦ Real.log 2 + ∑ e ∈ E, |Real.log ‖ζ - e‖|) 0 1 := by
+    have h := (circleIntegrable_const (Real.log 2) (0 : ℂ) 1).add
+      (CircleIntegrable.sum E fun e _ ↦ (hi e).abs)
+    refine h.congr ?_
+    exact fun θ _ ↦ by simp
+  refine IntervalIntegrable.mono_fun hsum ?_ (Eventually.of_forall fun θ ↦ ?_)
+  · exact (Real.measurable_log.comp
+      ((continuous_infDist_pt _).comp (continuous_circleMap 0 1)).measurable).aestronglyMeasurable
+  · obtain ⟨e, he, hd⟩ := E.finite_toSet.isCompact.exists_infDist_eq_dist hne (circleMap 0 1 θ)
+    simp only [hd, dist_eq_norm, Real.norm_eq_abs]
+    refine le_trans ?_ (le_abs_self _)
+    have h1 := Finset.single_le_sum (f := fun e ↦ |Real.log ‖circleMap 0 1 θ - e‖|)
+      (fun _ _ ↦ abs_nonneg _) he
+    have h3 := Real.log_nonneg one_le_two
+    linarith
 
 /-- The mean of `log 1/d(ζ, E)` on the circle is at most `κ̂(E) + C`. -/
 theorem exists_neg_circleAverage_log_infDist_le :
     ∃ C : ℝ, ∀ E : Finset ℂ, E.Nonempty → (E : Set ℂ) ⊆ sphere 0 1 →
       -circleAverage (fun ζ ↦ Real.log (infDist ζ E)) 0 1 ≤ entropy E + C
 ```
-* *Integrability*: `log d(ζ, E) = min_e log|ζ - e|` for `ζ ∉ E`, a finite minimum of circle integrable functions (`circleIntegrable_log_norm_meromorphicOn` or the lemma for `log ‖· - a‖`), equality off the finite set `E`. (Alternatively `|log d(ζ,E)| ≤ log 2 + ∑_e |log|ζ - e||`, and measurability.)
+* *Integrability* (already proved in the file, by rv2): `log d(ζ, E) = min_e log|ζ - e|` for `ζ ∉ E`, a finite minimum of circle integrable functions (`circleIntegrable_log_norm_meromorphicOn` or the lemma for `log ‖· - a‖`), equality off the finite set `E`. (Alternatively `|log d(ζ,E)| ≤ log 2 + ∑_e |log|ζ - e||`, and measurability.)
 * *Bound*: `F(ζ) = log(2/d(ζ, E)) ≥ 0` on `𝕋`. By `exists_mem_arc`, `[0, 2π)`, seen as the circle, is covered by the arcs, so (in `∫⁻`, countable subadditivity, or as an inequality of integrals of nonnegative functions) `∫_𝕋 F |dζ| ≤ ∑_{e∈E}∫_0^{ℓ_e}F(e e^{iθ})dθ`. By section 1
   `F(e e^{iθ}) ≤ log(π/min(θ, ℓ_e - θ))`, and `∫_0^{ℓ}log(π/min(θ, ℓ-θ))dθ = 2∫_0^{ℓ/2}log(π/θ)dθ = ℓ(log(2π/ℓ) + 1)`. So `(1/2π)∫F ≤ κ̂(E)`, and `-avg log d = avg F - log 2 ≤ κ̂(E) - log 2`. So `C = -log 2`, or any `C ≥ 0`, works.
   *Lean*: change of variables: the arc `{e e^{iθ}}` is `circleMap 0 1` on `[arg e, arg e + ℓ)`; use the periodicity (`Function.Periodic.intervalIntegral_add_eq`) of `θ ↦ F(circleMap 0 1 θ)`; it is convenient to work on `AddCircle (2π)` or with the measure `volume.restrict (Ioc 0 (2π))` and lower integrals
-  of `g(θ) = ofReal F(e^{iθ})`, `2π`-periodic: `∫⁻_{(0,2π]} g ≤ ∑_e ∫⁻_{[arg e, arg e + ℓ_e)} g`, because each `θ ∈ (0, 2π]` has a translate by a multiple of `2π` in some `[arg e, arg e + ℓ_e)`; write `∫⁻_{[α, α+2π)} g·1_{arc}`. `∫log`: `integral_log`.
+  of `g(θ) = ofReal F(e^{iθ})`, `2π`-periodic: `∫⁻_{(0,2π]} g ≤ ∑_e ∫⁻_{[arg e, arg e + ℓ_e)} g`, because each `θ ∈ (0, 2π]` has a translate by a multiple of `2π` in some `[arg e, arg e + ℓ_e)`; write `∫⁻_{[α, α+2π)} g·1_{arc}`. For each `e` the function `θ ↦ g(θ)·1[e^{iθ} ∈ arc_e]` is `2π`-periodic, so its lower integrals over `(0,2π]` and `(α_e, α_e+2π]` are equal (`isAddFundamentalDomain_Ioc`); on the second interval the arc is `(α_e, α_e+ℓ_e)` up to endpoints. The bound of `F` is needed for `0 < θ < ℓ_e` only. `∫log`: `integral_log`.
 
 ## 3. The printed entropy
 ```lean

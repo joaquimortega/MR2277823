@@ -244,7 +244,8 @@ def bmDensityPos (Λ : Set ℝ) : ℝ≥0∞ :=
   ⨅ (A : ℝ) (_ : 0 < A) (_ : bmSize (bmSet A Λ) < ∞), ENNReal.ofReal A
 
 /-- The Beurling–Malliavin density of a real sequence: the maximum of the densities of
-`Λ ∩ (0, ∞)` and `-(Λ ∩ (-∞, 0))`. -/
+`Λ ∩ (0, ∞)` and `-(Λ ∩ (-∞, 0))`. It is meant for sequences without finite accumulation points, as in
+the paper: for `Λ = {1 - 1/n}` it is `0`, although `Λ` is a uniqueness set. -/
 def bmDensity (Λ : Set ℝ) : ℝ≥0∞ :=
   max (bmDensityPos (Λ ∩ Ioi 0)) (bmDensityPos ((fun x ↦ -x) '' (Λ ∩ Iio 0)))
 
@@ -310,7 +311,8 @@ the arcs complementary to `E`. (The paper prints `log (2/π) |I_k|`; see `DHM.en
 def entropy (E : Finset ℂ) : ℝ :=
   ∑ e ∈ E, arcLength E e / (2 * Real.pi) * (Real.log (2 * Real.pi / arcLength E e) + 1)
 
-/-- The entropy as printed, `∑_k |I_k|/2π (log ((2/π) |I_k|) + 1)`. -/
+/-- The entropy as printed, `∑_k |I_k|/2π (log (2/π) |I_k| + 1)`, read as
+`∑_k |I_k|/2π (log ((2/π) |I_k|) + 1)`. -/
 def entropyPrinted (E : Finset ℂ) : ℝ :=
   ∑ e ∈ E, arcLength E e / (2 * Real.pi) * (Real.log (2 / Real.pi * arcLength E e) + 1)
 
@@ -410,7 +412,7 @@ section
 variable {Λ : Set ℝ} {τ : ℝ}
 
 /-- A separated sequence with `D⁺_BN(Λ) < τ` is not a uniqueness set for `PW_τ`. -/
-theorem not_isUniquenessPW_of_bnUpperDensity_lt (hτ : 0 < τ) (hΛ : IsSeparatedReal Λ)
+theorem not_isUniquenessPW_of_bnUpperDensity_lt (hΛ : IsSeparatedReal Λ)
     (h : bnUpperDensity Λ < ENNReal.ofReal τ) : ¬ IsUniquenessPW τ Λ := by sorry
 
 end

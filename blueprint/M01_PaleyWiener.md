@@ -1,6 +1,6 @@
 # M01 — The Paley–Wiener space (`PaleyWiener.lean`)
 
-**Paper**: pp. 68–69. **Depends on**: `Defs`; Tau Ceti `Analysis.Fourier.PaleyWiener.{Basic, Space, Converse}` (namespace `TauCeti`); Mathlib `Analysis.Fourier.AddCircle`,
+**Paper**: pp. 68–69. **Depends on**: `Defs`; Tau Ceti `Analysis.Fourier.PaleyWiener` and `.Converse`, `Analysis.Complex.PhragmenLindelof.Basic`, `Analysis.Complex.JensenFormula` (namespace `TauCeti`; `PaleyWiener/Multiplication` and `PaleyWiener/MeasureUniqueness` are not compiled: do not import them); Mathlib `Analysis.Fourier.AddCircle`,
 `Analysis.Complex.PhragmenLindelof`. **Used by**: M04, M06, M07, M08, M13.
 
 `PW_τ` is normalised by `|f(z)| ≤ C e^{πτ|Im z|}`. Write `t = πτ`, `I = (-t, t]`, `H = L²(I)`.
@@ -80,6 +80,33 @@ theorem MemPW.const_smul (hf : MemPW τ f) (c : ℂ) : MemPW τ (c • f)
 
 theorem MemPW.comp_add_const (hf : MemPW τ f) (x : ℝ) : MemPW τ fun z ↦ f (z + x)
 
+/-- The function `sin (πτz) / (πτz)` of `PW_τ`: it is `1` at `0` and vanishes on `ℤ / τ \ {0}`. -/
+theorem exists_sinc (hτ : 0 < τ) :
+    ∃ s : ℂ → ℂ, MemPW τ s ∧ s 0 = 1 ∧ ∀ k : ℤ, k ≠ 0 → s ((k / τ : ℝ) : ℂ) = 0 := by
+  have ht : 0 ≤ Real.pi * τ := by positivity
+  have he : pwFun τ (evalVec τ 0) = TauCeti.paleyWienerFunction (Real.pi * τ) 1 := by
+    refine TauCeti.paleyWienerFunction_congr_ae_restrict ht ?_
+    filter_upwards [MemLp.coeFn_toLp (μ := volume.restrict (Ioc (-(Real.pi * τ)) (Real.pi * τ)))
+      (f := fun s : ℝ ↦ exp (-(I * s * (0 : ℝ)))) (p := 2)
+      (MemLp.of_bound (by fun_prop) 1 (.of_forall fun s ↦ by simp))] with s hs
+    exact hs.trans (by simp)
+  have hπ : (Real.pi : ℂ) ≠ 0 := by exact_mod_cast Real.pi_ne_zero
+  have hτ' : (τ : ℂ) ≠ 0 := by exact_mod_cast hτ.ne'
+  refine ⟨((2 * Real.pi * τ : ℂ)⁻¹) • pwFun τ (evalVec τ 0),
+    (memPW_pwFun hτ.le _).const_smul _, ?_, fun k hk ↦ ?_⟩
+  · rw [he, Pi.smul_apply, TauCeti.paleyWienerFunction_def]
+    simp only [Pi.one_apply, mul_zero, Complex.exp_zero, mul_one,
+      intervalIntegral.integral_const, smul_eq_mul, real_smul]
+    push_cast
+    field_simp
+    ring
+  · have hk' : (k : ℂ) ≠ 0 := by exact_mod_cast hk
+    have hz : ((k / τ : ℝ) : ℂ) ≠ 0 := by push_cast; exact div_ne_zero hk' hτ'
+    rw [he, Pi.smul_apply, TauCeti.paleyWienerFunction_one _ hz]
+    have : ((Real.pi * τ : ℝ) : ℂ) * ((k / τ : ℝ) : ℂ) = k * Real.pi := by
+      push_cast; field_simp
+    rw [this, Complex.sin_int_mul_pi]; simp
+
 /-- The Parseval identity on the lattice `ℤ / d`, `d ≥ τ`: `∑ |f(k/d)|² = d ∫ |f|²`. -/
 theorem MemPW.tsum_lattice (hf : MemPW τ f) (hd : 0 < d) (h : τ ≤ d) :
     ∑' k : ℤ, ‖f ((k / d : ℝ) : ℂ)‖ₑ ^ 2 = ENNReal.ofReal d * ∫⁻ x : ℝ, ‖f x‖ₑ ^ 2
@@ -87,8 +114,9 @@ theorem MemPW.tsum_lattice (hf : MemPW τ f) (hd : 0 < d) (h : τ ≤ d) :
 
 * `mono`: `e^{πτ|y|} ≤ e^{πd|y|}`; replace `C` by `max C 0` (or note `C ≥ ‖f 0‖ ≥ 0`). `add`, `const_smul`: triangle inequality, `MemLp.add`, `MemLp.const_smul`.
 * `comp_add_const`: `Im(z + x) = Im z`; `L²` by translation invariance (`MemLp.comp_measurePreserving` with `measurePreserving_add_right`).
+* `exists_sinc`: already proved in the file (rv1), given `memPW_pwFun` and `const_smul`.
 * `tsum_lattice`: `f ∈ PW_d` by `mono`; `f = pwFun d φ`; with the basis `e` of `exists_latticeBasis` for `d`, `f(k/d) = ⟪evalVec d (k/d), φ⟫ = √(2πd) ⟪e k, φ⟫`, so
-  `∑|f(k/d)|² = 2πd ∑|⟪e k, φ⟫|² = 2πd ‖φ‖²` (`HilbertBasis.tsum_inner_mul_inner` / `HilbertBasis.hasSum_repr` / Parseval) `= d ∫|f|²`.
+  `∑|f(k/d)|² = 2πd ∑|⟪e k, φ⟫|² = 2πd ‖φ‖²` (`HilbertBasis.tsum_inner_mul_inner`, `HilbertBasis.hasSum_inner_mul_inner`) `= d ∫|f|²`.
 
 ## 4. Two estimates
 ```lean
@@ -96,7 +124,20 @@ theorem MemPW.tsum_lattice (hf : MemPW τ f) (hd : 0 < d) (h : τ ≤ d) :
 (Phragmén–Lindelöf). -/
 theorem norm_le_of_forall_real_le {t C M : ℝ} (ht : 0 ≤ t) (hf : Differentiable ℂ f)
     (hC : ∀ z : ℂ, ‖f z‖ ≤ C * Real.exp (t * |z.im|)) (hM : ∀ x : ℝ, ‖f x‖ ≤ M) (z : ℂ) :
-    ‖f z‖ ≤ M * Real.exp (t * |z.im|)
+    ‖f z‖ ≤ M * Real.exp (t * |z.im|) := by
+  have h0 : 0 ≤ C := by
+    have h := (norm_nonneg _).trans (hC 0); simpa using h
+  refine TauCeti.PhragmenLindelof.norm_le_mul_exp_abs_im_of_forall_pos_norm_le_exp hf
+    (fun ε hε ↦ ⟨C, fun w ↦ (hC w).trans ?_⟩) hM z
+  have := abs_im_le_norm w
+  gcongr
+  linarith
+
+/-- The values of `f ∈ PW_τ` are controlled by the integrals of one function `W` near the points. -/
+theorem exists_local_majorant (hτ : 0 ≤ τ) {δ : ℝ} (hδ : 0 < δ) :
+    ∃ C : ℝ≥0, ∀ f : ℂ → ℂ, MemPW τ f → ∃ W : ℝ → ℝ≥0∞, Measurable W ∧
+      ∫⁻ y, W y ≤ C * ∫⁻ x : ℝ, ‖f x‖ₑ ^ 2 ∧
+      ∀ a : ℝ, ‖f a‖ₑ ^ 2 ≤ ∫⁻ y in Ioo (a - δ) (a + δ), W y
 
 /-- For a separated sequence, `∑ |f(a)|² ≤ C ∫ |f|²` on `PW_τ`. -/
 theorem exists_tsum_le_lintegral (hτ : 0 ≤ τ) (hΛ : IsSeparatedReal Λ) :
@@ -104,17 +145,12 @@ theorem exists_tsum_le_lintegral (hτ : 0 ≤ τ) (hΛ : IsSeparatedReal Λ) :
       ∑' a : Λ, ‖f (a : ℝ)‖ₑ ^ 2 ≤ C * ∫⁻ x : ℝ, ‖f x‖ₑ ^ 2
 ```
 
-* `norm_le_of_forall_real_le`. Upper half-plane: `h(z) = f(z) e^{itz}` satisfies `|h(z)| = |f(z)| e^{-t y} ≤ C` for `y ≥ 0` and `|h(x)| ≤ M`. Apply
-  `PhragmenLindelof.right_half_plane_of_bounded_on_real` (rotate: `w ↦ h(i w)`, `Re w > 0`; boundary `Re w = 0` is the real line): hypotheses: `DiffContOnCl`; growth
-  `O(exp(B|w|^c))`, `c < 2` (bounded, take `c = 1`, `B = 0`); bounded on the positive real axis (by `C`); `‖·‖ ≤ M` on the imaginary axis. Conclusion `|h| ≤ M`. So
-  `|f(z)| ≤ M e^{ty}`. Lower half-plane: apply this to `z ↦ f(-z)`, or to `conj (f (conj z))`.
-* `exists_tsum_le_lintegral`. Let `δ` be the separation of `Λ`; we may take `δ ≤ 1`, `s = δ/2`. For `a ∈ Λ` the mean value bound (the disc average of `|f|²`; Tau Ceti
-  `norm_rpow_le_setAverage_ball` in `Complex.JensenFormula` with exponent `2`, or Cauchy–Schwarz in `MeanValue`) gives `|f(a)|² ≤ (1/πs²) ∫_{D(a,s)} |f|²`. The discs `D(a, s)` are
-  disjoint and lie in `{|Im z| < s}`, so `∑|f(a)|² ≤ (1/πs²) ∫_{|y|<s} ∫_ℝ |f(x+iy)|² dx dy`. For fixed `y`, `f(x + iy)` has density `φ(s) e^{-sy}`, of norm
-  `≤ e^{t|y|}‖φ‖`, so the inner integral is at most `e^{2t|y|} ∫|f|²`. Total: `C = (2s/πs²) e^{2ts}`. (`pwFun(φ)(x + iy) = paleyWienerFunction t (φ e^{-·y}) x`; then
-  `integral_norm_paleyWienerFunction_sq`. Measure on `ℂ`: `Complex.volume_preserving_equiv_real_prod`, Tonelli.)
-  *Alternative without area integrals*, simpler: `|f(a)|² ≤ (2/δ)∫_{a-δ/2}^{a+δ/2}(|f|² + ...)`. For `x` in `J_a = (a-δ/2, a+δ/2)`, `|f(a)| ≤ |f(x)| + ∫_{J_a}|f'|`, so
-  `|f(a)|² ≤ (2/δ)∫_{J_a}|f|² + 2δ∫_{J_a}|f'|²`; the `J_a` are disjoint and `∫|f'|² ≤ t² ∫|f|²` because `f'` has density `isφ(s)`. Then `C = 2/δ + 2δt²`. Either is accepted.
+* `norm_le_of_forall_real_le`: already proved in the file (rv1), by `TauCeti.PhragmenLindelof.norm_le_mul_exp_abs_im_of_forall_pos_norm_le_exp`.
+* `exists_local_majorant`. `W(y) = (πδ²)⁻¹ ∫_{|v|<δ} |f(y + iv)|² dv`. Measurable: `Measurable.lintegral_prod_right'`, since `(y,v) ↦ f(y+iv)` is continuous. `D(a,δ) ⊆ (a-δ,a+δ) × (-δ,δ)`, so
+`AnalyticOnNhd.norm_rpow_le_setAverage_ball` with `p = 2` and Tonelli give `|f(a)|² ≤ (πδ²)⁻¹∫_{D(a,δ)}|f|² ≤ ∫_{a-δ}^{a+δ} W`. With `t = πτ`, `x ↦ f(x + iv)` has density `φ(s)e^{-sv}`, so
+`∫|f(x+iv)|²dx ≤ e^{2t|v|}∫|f|²`, and `∫W ≤ (πδ²)⁻¹ · 2δ e^{2tδ} ∫|f|²`. (The variant with `f'` also works, with `W = δ⁻¹|f|² + 4δ|f'|²` and `C = δ⁻¹ + 4δt²`, but no compiled Tau Ceti lemma
+gives the derivative of `paleyWienerFunction`; the disc version needs no derivative.)
+* *`exists_tsum_le_lintegral`*: let `δ₀` be the separation and `δ = δ₀/2`; the intervals `(a-δ, a+δ)`, `a ∈ Λ`, are disjoint, so every finite partial sum is `≤ ∫W ≤ C∫|f|²`.
 
 ## 5. Uniqueness sets
 ```lean
@@ -147,5 +183,4 @@ theorem not_isUniquenessPW_of_finite (hτ : 0 < τ) (hΛ : Λ.Finite) : ¬ IsUni
   cardinal `n` disjoint from `Λ`; the step takes `Λ' = Λ ∪ {β}`.
 * `isUniquenessPW_of_accPt`: `f` is analytic on `ℂ`, vanishes on `Λ` seen in `ℂ`, which accumulates at `x`: `AnalyticOnNhd.eq_of_frequently_eq`
   (`AccPt x (𝓟 Λ)` ⟹ `∃ᶠ y in 𝓝[≠] x, y ∈ Λ`, `accPt_iff_frequently`; map by the injective continuous `ofReal`).
-* `not_isUniquenessPW_of_finite`: `s(z) = sin(πτz)/(πτz)` (value `1` at `0`; as `dslope` or as the function with constant density) belongs to `PW_τ`, is not zero, and vanishes at `k/τ`,
-  `k ∈ ℤ\{0}`. Choose `G ⊂ {k/τ : k ≥ 1}` with `#G = #Λ` and `G ∩ Λ = ∅`. `∅ ∪ G` is not a uniqueness set, so neither is `∅ ∪ Λ` by `isUniquenessPW_union_iff`.
+* `not_isUniquenessPW_of_finite`: the function `s` of `exists_sinc` belongs to `PW_τ`, is not zero, and vanishes at `k/τ`, `k ∈ ℤ\{0}`. Choose `G ⊂ {k/τ : k ≥ 1}` with `#G = #Λ` and `G ∩ Λ = ∅`. `∅ ∪ G` is not a uniqueness set, so neither is `∅ ∪ Λ` by `isUniquenessPW_union_iff`.

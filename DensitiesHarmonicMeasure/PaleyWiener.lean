@@ -6,6 +6,8 @@ Authors: Joaquim Ortega-Cerdà
 module
 
 public import DensitiesHarmonicMeasure.Defs
+public import TauCeti.Analysis.Complex.JensenFormula
+public import TauCeti.Analysis.Complex.PhragmenLindelof.Basic
 public import TauCeti.Analysis.Fourier.PaleyWiener.Converse
 
 /-!
@@ -91,6 +93,33 @@ theorem MemPW.const_smul (hf : MemPW τ f) (c : ℂ) : MemPW τ (c • f) := by
 theorem MemPW.comp_add_const (hf : MemPW τ f) (x : ℝ) : MemPW τ fun z ↦ f (z + x) := by
   sorry
 
+/-- The function `sin (πτz) / (πτz)` of `PW_τ`: it is `1` at `0` and vanishes on `ℤ / τ \ {0}`. -/
+theorem exists_sinc (hτ : 0 < τ) :
+    ∃ s : ℂ → ℂ, MemPW τ s ∧ s 0 = 1 ∧ ∀ k : ℤ, k ≠ 0 → s ((k / τ : ℝ) : ℂ) = 0 := by
+  have ht : 0 ≤ Real.pi * τ := by positivity
+  have he : pwFun τ (evalVec τ 0) = TauCeti.paleyWienerFunction (Real.pi * τ) 1 := by
+    refine TauCeti.paleyWienerFunction_congr_ae_restrict ht ?_
+    filter_upwards [MemLp.coeFn_toLp (μ := volume.restrict (Ioc (-(Real.pi * τ)) (Real.pi * τ)))
+      (f := fun s : ℝ ↦ exp (-(I * s * (0 : ℝ)))) (p := 2)
+      (MemLp.of_bound (by fun_prop) 1 (.of_forall fun s ↦ by simp))] with s hs
+    exact hs.trans (by simp)
+  have hπ : (Real.pi : ℂ) ≠ 0 := by exact_mod_cast Real.pi_ne_zero
+  have hτ' : (τ : ℂ) ≠ 0 := by exact_mod_cast hτ.ne'
+  refine ⟨((2 * Real.pi * τ : ℂ)⁻¹) • pwFun τ (evalVec τ 0),
+    (memPW_pwFun hτ.le _).const_smul _, ?_, fun k hk ↦ ?_⟩
+  · rw [he, Pi.smul_apply, TauCeti.paleyWienerFunction_def]
+    simp only [Pi.one_apply, mul_zero, Complex.exp_zero, mul_one,
+      intervalIntegral.integral_const, smul_eq_mul, real_smul]
+    push_cast
+    field_simp
+    ring
+  · have hk' : (k : ℂ) ≠ 0 := by exact_mod_cast hk
+    have hz : ((k / τ : ℝ) : ℂ) ≠ 0 := by push_cast; exact div_ne_zero hk' hτ'
+    rw [he, Pi.smul_apply, TauCeti.paleyWienerFunction_one _ hz]
+    have : ((Real.pi * τ : ℝ) : ℂ) * ((k / τ : ℝ) : ℂ) = k * Real.pi := by
+      push_cast; field_simp
+    rw [this, Complex.sin_int_mul_pi]; simp
+
 /-- The Parseval identity on the lattice `ℤ / d`, `d ≥ τ`: `∑ |f(k/d)|² = d ∫ |f|²`. -/
 theorem MemPW.tsum_lattice (hf : MemPW τ f) (hd : 0 < d) (h : τ ≤ d) :
     ∑' k : ℤ, ‖f ((k / d : ℝ) : ℂ)‖ₑ ^ 2 = ENNReal.ofReal d * ∫⁻ x : ℝ, ‖f x‖ₑ ^ 2 := by
@@ -101,6 +130,19 @@ theorem MemPW.tsum_lattice (hf : MemPW τ f) (hd : 0 < d) (h : τ ≤ d) :
 theorem norm_le_of_forall_real_le {t C M : ℝ} (ht : 0 ≤ t) (hf : Differentiable ℂ f)
     (hC : ∀ z : ℂ, ‖f z‖ ≤ C * Real.exp (t * |z.im|)) (hM : ∀ x : ℝ, ‖f x‖ ≤ M) (z : ℂ) :
     ‖f z‖ ≤ M * Real.exp (t * |z.im|) := by
+  have h0 : 0 ≤ C := by
+    have h := (norm_nonneg _).trans (hC 0); simpa using h
+  refine TauCeti.PhragmenLindelof.norm_le_mul_exp_abs_im_of_forall_pos_norm_le_exp hf
+    (fun ε hε ↦ ⟨C, fun w ↦ (hC w).trans ?_⟩) hM z
+  have := abs_im_le_norm w
+  gcongr
+  linarith
+
+/-- The values of `f ∈ PW_τ` are controlled by the integrals of one function `W` near the points. -/
+theorem exists_local_majorant (hτ : 0 ≤ τ) {δ : ℝ} (hδ : 0 < δ) :
+    ∃ C : ℝ≥0, ∀ f : ℂ → ℂ, MemPW τ f → ∃ W : ℝ → ℝ≥0∞, Measurable W ∧
+      ∫⁻ y, W y ≤ C * ∫⁻ x : ℝ, ‖f x‖ₑ ^ 2 ∧
+      ∀ a : ℝ, ‖f a‖ₑ ^ 2 ≤ ∫⁻ y in Ioo (a - δ) (a + δ), W y := by
   sorry
 
 /-- For a separated sequence, `∑ |f(a)|² ≤ C ∫ |f|²` on `PW_τ`. -/

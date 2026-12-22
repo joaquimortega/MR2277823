@@ -12,7 +12,7 @@ theorem exists_eq_lowerCount (Λ : Set ℝ) (r : ℝ) :
     ∃ x : ℝ, ((Λ ∩ Ioo x (r + x)).encard : ℝ≥0∞) / ENNReal.ofReal r = lowerCount Λ r
 
 /-- For a separated sequence the supremum in `upperCount` is a maximum. -/
-theorem exists_eq_upperCount (hΛ : IsSeparatedReal Λ) (hr : 0 < r) :
+theorem exists_eq_upperCount (hΛ : IsSeparatedReal Λ) (r : ℝ) :
     ∃ x : ℝ, ((Λ ∩ Ioo x (r + x)).encard : ℝ≥0∞) / ENNReal.ofReal r = upperCount Λ r
 
 /-- The limit in the definition of `D⁻_BN` exists. -/
@@ -72,7 +72,7 @@ theorem bnDensity_lattice (hD : 0 < D) :
 /-- If `D⁺_BN(Λ) < D`, then, seen from each of its points `b`, the sequence is contained in a
 sequence `γ` at bounded distance from the lattice `ℤ / D`, with `γ 0 = 0` and no other point near
 `0`. -/
-theorem exists_enumeration_of_bnUpperDensity_lt (hΛ : IsSeparatedReal Λ) (hD : 0 < D)
+theorem exists_enumeration_of_bnUpperDensity_lt (hΛ : IsSeparatedReal Λ)
     (h : bnUpperDensity Λ < ENNReal.ofReal D) :
     ∃ L δ : ℝ, 0 ≤ L ∧ 0 < δ ∧ ∀ b ∈ Λ, ∃ γ : ℤ → ℝ, γ 0 = 0 ∧ (∀ k, |γ k - k / D| ≤ L) ∧
       (∀ k, k ≠ 0 → δ ≤ |γ k|) ∧ ∀ a ∈ Λ, a ≠ b → ∃ k, k ≠ 0 ∧ γ k = a - b
@@ -85,7 +85,7 @@ theorem exists_enumeration_of_lt_bnLowerDensity (hD : 0 < D)
       ∀ k, |γ k - k / D| ≤ L
 ```
 
-*First statement.* Choose `D''` with `D⁺ < D'' < D` (if `D⁺ < D`; `D'' > 0`). For `r` large every open interval of length `2r`… simpler: for `r ≥ r₀`, `n(x, r) ≤ D'' r` for all `x`; a half-open
+*First statement.* `D > 0` by `ENNReal.ofReal_pos.1 (bot_le.trans_lt h)`. Choose `D''` with `D⁺ < D'' < D` (if `D⁺ < D`; `D'' > 0`). For `r` large every open interval of length `2r`… simpler: for `r ≥ r₀`, `n(x, r) ≤ D'' r` for all `x`; a half-open
 interval `[c, c + r)` contains at most one more point than `(c, c+r)`, so at most `D''r + 1` points, and `D''r + 1 ≤ Dr` for `r ≥ 1/(D - D'')`. Take a natural number `M ≥ 1` with `r = M/D`
 satisfying all this. So **every `[c, c + r)` contains at most `M` points of `Λ`**.
 Let `b ∈ Λ`, `Λ_b = Λ - b ∋ 0`, and `I_j = [jr, (j+1)r)`, `j ∈ ℤ`. Each `k ∈ ℤ` is uniquely `k = jM + i`, `0 ≤ i < M` (`Int.ediv`, `Int.emod`), and `k/D ∈ I_j`. For each `j` choose a map
