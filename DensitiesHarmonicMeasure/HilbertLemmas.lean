@@ -50,7 +50,6 @@ whole problem. -/
 theorem exists_forall_inner_eq [CompleteSpace H] (k : ι → H) (a : ι → ℂ) {C : ℝ}
     (h : ∀ S : Finset ι, ∃ f : H, ‖f‖ ≤ C ∧ ∀ i ∈ S, ⟪k i, f⟫_ℂ = a i) :
     ∃ f : H, ‖f‖ ≤ C ∧ ∀ i, ⟪k i, f⟫_ℂ = a i := by
-  classical
   choose F hF hFa using h
   obtain ⟨φ, hφ, hl⟩ := exists_tendsto_inner (Ultrafilter.of (atTop : Filter (Finset ι))) hF
   refine ⟨φ, hφ, fun i ↦ tendsto_nhds_unique (hl (k i)) ?_⟩
@@ -66,8 +65,6 @@ theorem card_mul_le_of_biorthogonal [DecidableEq ι] {e : κ → H} (he : Orthon
     (hkF : ∀ i ∈ S, ∀ j ∈ S, ⟪k i, F j⟫_ℂ = if i = j then 1 else 0)
     (hε : ∀ i ∈ S, ‖k i - ∑ γ ∈ J, ⟪e γ, k i⟫_ℂ • e γ‖ ≤ ε) :
     (S.card : ℝ) * (1 - C * ε) ≤ J.card := by
-  rcases S.eq_empty_or_nonempty with rfl | -
-  · simp
   let V : Submodule ℂ H := Submodule.span ℂ (range fun i : S ↦ k i)
   have : FiniteDimensional ℂ V := FiniteDimensional.span_of_finite ℂ (finite_range _)
   have hkV : ∀ i ∈ S, k i ∈ V := fun i hi ↦ Submodule.subset_span ⟨⟨i, hi⟩, rfl⟩

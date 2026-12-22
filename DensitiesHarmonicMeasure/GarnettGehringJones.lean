@@ -174,7 +174,6 @@ the circle is `0`, by the conventions of the definition. -/
 theorem harmonicMeasure_sphere_eq_zero_of_notMem {Ω : Set ℂ} (hΩ𝔻 : Ω ⊆ 𝔻)
     (hD : HMD.IsDirichletDomain Ω) {z : ℂ} (hz : z ∈ 𝔻) (hzΩ : z ∉ Ω) :
     (HMD.harmonicMeasure Ω z).real (sphere (0 : ℂ) 1) = 0 := by
-  classical
   by_cases h : ∃ μ, HMD.IsHarmonicMeasure Ω z μ
   swap
   · simp [HMD.harmonicMeasure, h]
@@ -243,6 +242,91 @@ theorem green_le_mul_green {a b z : ℂ} {δ : ℝ} (ha : a ∈ 𝔻) (hb : b �
   have := HMD.rho_nonneg a z
   exact div_le_div₀ (by linarith) (by linarith) (by linarith) (by linarith)
 
+/-- The harmonic measure condition passes to finitely many points and to a smaller radius: there is
+a harmonic function `u` in the champagne domain of `S` and `c'`, with the boundary values `1` on the
+circle and `0` on the bubbles, such that `u(b) ≥ ε`. -/
+private theorem exists_outer_solution_ge (hΛ : HMD.IsSeparatedSeq Λ) {b : ℂ} (hbD : b ∈ 𝔻)
+    {c' ε : ℝ} (hc'0 : 0 < c') (hc'c : c' ≤ c) (hc1 : c < 1) (hε : 0 < ε)
+    (h : ε ≤ (HMD.harmonicMeasure (HMD.champagne Λ fun _ ↦ c) b).real (sphere (0 : ℂ) 1))
+    {S : Finset ℂ} (hS : (S : Set ℂ) ⊆ Λ) :
+    b ∈ HMD.champagne (S : Set ℂ) (fun _ ↦ c') ∧ ∃ u : ℂ → ℝ,
+      HarmonicOnNhd u (HMD.champagne (S : Set ℂ) fun _ ↦ c') ∧
+      ContinuousOn u (closure (HMD.champagne (S : Set ℂ) fun _ ↦ c')) ∧
+      (∀ w ∈ closure (HMD.champagne (S : Set ℂ) fun _ ↦ c'), w ∈ sphere (0 : ℂ) 1 → u w = 1) ∧
+      (∀ w ∈ closure (HMD.champagne (S : Set ℂ) fun _ ↦ c'), ∀ a ∈ S, HMD.rho a w = c' →
+        u w = 0) ∧ ε ≤ u b := by
+  have hc0 : 0 < c := hc'0.trans_le hc'c
+  have hSD : (S : Set ℂ) ⊆ 𝔻 := hS.trans hΛ.subset
+  have hbc : b ∈ HMD.champagne Λ fun _ ↦ c := by
+    by_contra hn
+    rw [harmonicMeasure_sphere_eq_zero_of_notMem (Ω := HMD.champagne Λ fun _ ↦ c) sdiff_subset
+      (HMD.isDirichletDomain_champagne hΛ hc1 (fun _ _ ↦ hc0) fun _ _ ↦ le_rfl) hbD hn] at h
+    exact h.not_gt hε
+  have hbcS : b ∈ HMD.champagne (S : Set ℂ) fun _ ↦ c :=
+    HMD.mem_champagne.2 ⟨hbD, fun a ha ↦ (HMD.mem_champagne.1 hbc).2 a (hS ha)⟩
+  have hsub : HMD.champagne (S : Set ℂ) (fun _ ↦ c) ⊆ HMD.champagne (S : Set ℂ) fun _ ↦ c' :=
+    fun w hw ↦ HMD.mem_champagne.2 ⟨(HMD.mem_champagne.1 hw).1,
+      fun a ha ↦ hc'c.trans_lt ((HMD.mem_champagne.1 hw).2 a ha)⟩
+  have hsepS := HMD.isSeparatedSeq_of_finite S.finite_toSet hSD
+  obtain ⟨u, hu, huc, -, hucirc, hubub, hueq⟩ := HMD.exists_outer_solution (r := fun _ ↦ c)
+    S.finite_toSet hSD (fun _ _ ↦ hc0) fun _ _ ↦ hc1
+  obtain ⟨u', hu', hu'c, hu'01, hu'circ, hu'bub, -⟩ :=
+    HMD.exists_outer_solution (r := fun _ ↦ c') S.finite_toSet hSD (fun _ _ ↦ hc'0)
+      fun _ _ ↦ hc'c.trans_lt hc1
+  refine ⟨hsub hbcS, u', hu', hu'c, hu'circ, hu'bub, ?_⟩
+  have h1 : ε ≤ u b := by
+    rw [← hueq b hbcS]
+    exact h.trans (HMD.harmonicMeasure_champagne_mono (r := fun _ ↦ c) hΛ hc1
+      (fun _ _ ↦ hc0) (fun _ _ ↦ le_rfl) S.finite_toSet hS hbc)
+  refine h1.trans (HMD.le_of_le_frontier
+    (HMD.isOpen_champagne (r := fun _ ↦ c) hsepS hc1 fun _ _ ↦ le_rfl)
+    (HMD.isBounded_champagne _ _) hu huc (hu'.mono hsub)
+    (hu'c.mono (closure_mono hsub)) (fun w hw ↦ ?_) b (subset_closure hbcS))
+  have hwc := frontier_subset_closure hw
+  have hwc' := closure_mono hsub hwc
+  rcases HMD.mem_frontier_champagne (r := fun _ ↦ c) hsepS hc1 (fun _ _ ↦ le_rfl) hw
+    with h3 | ⟨-, a, ha, haw⟩
+  · rw [hucirc w hwc h3, hu'circ w hwc' h3]
+  · rw [hubub w hwc a ha haw]
+    exact (hu'01 w hwc').1
+
+/-- The maximum principle for `∑_{a ∈ S} g(a, z)` in a champagne domain: if the sum is at most `m`
+on the bubbles, it is at most `m (1 - u)`, where `u` has the boundary values `1` on the circle and
+`0` on the bubbles. -/
+private theorem sum_green_le_mul_one_sub {S : Finset ℂ} (hSD : (S : Set ℂ) ⊆ 𝔻) (hc0 : 0 < c)
+    (hc1 : c < 1) {u : ℂ → ℝ} (hu : HarmonicOnNhd u (HMD.champagne (S : Set ℂ) fun _ ↦ c))
+    (huc : ContinuousOn u (closure (HMD.champagne (S : Set ℂ) fun _ ↦ c)))
+    (hucirc : ∀ w ∈ closure (HMD.champagne (S : Set ℂ) fun _ ↦ c), w ∈ sphere (0 : ℂ) 1 → u w = 1)
+    (hubub : ∀ w ∈ closure (HMD.champagne (S : Set ℂ) fun _ ↦ c), ∀ a ∈ S, HMD.rho a w = c →
+      u w = 0) {m : ℝ}
+    (hm : ∀ z ∈ 𝔻, ∀ a ∈ S, HMD.rho a z = c → ∑ x ∈ S, HMD.green x z ≤ m) {b : ℂ}
+    (hb : b ∈ HMD.champagne (S : Set ℂ) fun _ ↦ c) :
+    ∑ a ∈ S, HMD.green a b ≤ m * (1 - u b) := by
+  have hsepS := HMD.isSeparatedSeq_of_finite S.finite_toSet hSD
+  refine HMD.le_of_le_frontier (u := fun w ↦ ∑ a ∈ S, HMD.green a w)
+    (v := fun w ↦ m * (1 - u w))
+    (HMD.isOpen_champagne (r := fun _ ↦ c) hsepS hc1 fun _ _ ↦ le_rfl)
+    (HMD.isBounded_champagne _ _) ?_ ?_ ?_ ?_ (fun z hz ↦ ?_) b (subset_closure hb)
+  · refine HMD.harmonicOnNhd_sum_green (fun a ha ↦ hSD ha) sdiff_subset fun a ha haw ↦ ?_
+    have := (HMD.mem_champagne.1 haw).2 a ha
+    rw [HMD.rho_self] at this
+    exact lt_asymm hc0 this
+  · refine HMD.continuousOn_sum_green (fun a ha ↦ hSD ha)
+      (HMD.closure_champagne_subset _ _) fun a ha haw ↦ ?_
+    have := HMD.le_rho_of_mem_closure (r := fun _ ↦ c) hSD (Finset.mem_coe.2 ha) haw
+    rw [HMD.rho_self] at this
+    exact this.not_gt hc0
+  · exact fun w hw ↦ ((harmonicAt_const (1 : ℝ)).sub (hu w hw)).const_smul (c := m)
+  · exact continuousOn_const.mul (continuousOn_const.sub huc)
+  have hzc := frontier_subset_closure hz
+  rcases HMD.mem_frontier_champagne (r := fun _ ↦ c) hsepS hc1 (fun _ _ ↦ le_rfl) hz
+    with h3 | ⟨hzD, a, ha, haz⟩
+  · rw [hucirc z hzc h3, sub_self, mul_zero]
+    exact (Finset.sum_eq_zero fun a ha ↦
+      HMD.green_eq_zero_of_mem_sphere (hSD ha) h3).le
+  · rw [hubub z hzc a ha haz, sub_zero, mul_one]
+    exact hm z hzD a ha haz
+
 /-- If the harmonic measures of `∂𝔻` in the domains `𝔻 \ ⋃_{a ≠ b} D(a, c)` at the points `b ∈ Λ`
 are bounded below, then the sums of Green functions are bounded. -/
 theorem exists_sum_green_le_of_harmonicMeasure (hΛ : HMD.IsSeparatedSeq Λ) (hc : c ∈ Ioo (0 : ℝ) 1)
@@ -292,91 +376,38 @@ theorem exists_sum_green_le_of_harmonicMeasure (hΛ : HMD.IsSeparatedSeq Λ) (hc
     have hSD : (S : Set ℂ) ⊆ 𝔻 := fun a ha ↦ hΛ.subset (hSΛ ha).1
     have hsepb : HMD.IsSeparatedSeq (Λ \ {b}) :=
       ⟨sdiff_subset.trans hΛ.subset, δ₀, hδ₀, fun x hx y hy ↦ hsep x hx.1 y hy.1⟩
-    have hbc : b ∈ HMD.champagne (Λ \ {b}) fun _ ↦ c := by
-      by_contra hn
-      have h0 := harmonicMeasure_sphere_eq_zero_of_notMem (Ω := HMD.champagne (Λ \ {b}) fun _ ↦ c)
-        sdiff_subset (HMD.isDirichletDomain_champagne hsepb hc1 (fun _ _ ↦ hc0)
-          fun _ _ ↦ le_rfl) hbD hn
-      exact absurd (h b hbΛ) (by rw [h0]; exact not_le.2 hε)
-    have hbcS : b ∈ HMD.champagne (S : Set ℂ) fun _ ↦ c :=
-      HMD.mem_champagne.2 ⟨hbD, fun a ha ↦ (HMD.mem_champagne.1 hbc).2 a (hSΛ ha)⟩
-    have hsub : HMD.champagne (S : Set ℂ) (fun _ ↦ c) ⊆ HMD.champagne (S : Set ℂ) fun _ ↦ c' :=
-      fun w hw ↦ HMD.mem_champagne.2 ⟨(HMD.mem_champagne.1 hw).1,
-        fun a ha ↦ hc'c.trans_lt ((HMD.mem_champagne.1 hw).2 a ha)⟩
-    have hbc' := hsub hbcS
-    have hsepS := HMD.isSeparatedSeq_of_finite S.finite_toSet hSD
-    obtain ⟨u, hu, huc, -, hucirc, hubub, hueq⟩ := HMD.exists_outer_solution (r := fun _ ↦ c)
-      S.finite_toSet hSD (fun _ _ ↦ hc0) fun _ _ ↦ hc1
-    obtain ⟨u', hu', hu'c, hu'01, hu'circ, hu'bub, -⟩ :=
-      HMD.exists_outer_solution (r := fun _ ↦ c') S.finite_toSet hSD (fun _ _ ↦ hc'0)
-        fun _ _ ↦ hc'1
-    have hopen := HMD.isOpen_champagne (r := fun _ ↦ c) hsepS hc1 fun _ _ ↦ le_rfl
-    have hopen' := HMD.isOpen_champagne (r := fun _ ↦ c') hsepS hc'1 fun _ _ ↦ le_rfl
     -- the harmonic measure condition passes to finitely many smaller bubbles
-    have hηu : η ≤ u' b := by
-      have h1 : ε ≤ u b := by
-        rw [← hueq b hbcS]
-        exact (h b hbΛ).trans (HMD.harmonicMeasure_champagne_mono (r := fun _ ↦ c) hsepb hc1
-          (fun _ _ ↦ hc0) (fun _ _ ↦ le_rfl) S.finite_toSet hSΛ hbc)
-      have h2 : u b ≤ u' b := by
-        refine HMD.le_of_le_frontier hopen (HMD.isBounded_champagne _ _) hu huc (hu'.mono hsub)
-          (hu'c.mono (closure_mono hsub)) (fun w hw ↦ ?_) b (subset_closure hbcS)
-        have hwc := frontier_subset_closure hw
-        have hwc' := closure_mono hsub hwc
-        rcases HMD.mem_frontier_champagne (r := fun _ ↦ c) hsepS hc1 (fun _ _ ↦ le_rfl) hw
-          with h3 | ⟨-, a, ha, haw⟩
-        · rw [hucirc w hwc h3, hu'circ w hwc' h3]
-        · rw [hubub w hwc a ha haw]
-          exact (hu'01 w hwc').1
-      exact (min_le_left _ _).trans (h1.trans h2)
+    obtain ⟨hbc', u, hu, huc, hucirc, hubub, hεu⟩ :=
+      exists_outer_solution_ge hsepb hbD hc'0 hc'c hc1 hε (h b hbΛ) hSΛ
+    have hηu : η ≤ u b := (min_le_left _ _).trans hεu
     -- the maximum principle
     have hM0 : 0 ≤ M := Finset.sum_nonneg fun a ha ↦
       HMD.green_nonneg (hSD ha) (ball_subset_closedBall hbD)
     set m := l + L * M with hmdef
     have hm0 : 0 ≤ m := add_nonneg hl.le (mul_nonneg hL0 hM0)
-    have hUm : M ≤ m * (1 - u' b) := by
-      refine HMD.le_of_le_frontier (u := fun w ↦ ∑ a ∈ S, HMD.green a w)
-        (v := fun w ↦ m * (1 - u' w)) hopen' (HMD.isBounded_champagne _ _) ?_ ?_ ?_ ?_
-        (fun z hz ↦ ?_) b (subset_closure hbc')
-      · refine HMD.harmonicOnNhd_sum_green (fun a ha ↦ hSD ha) sdiff_subset fun a ha haw ↦ ?_
-        have := (HMD.mem_champagne.1 haw).2 a ha
-        rw [HMD.rho_self] at this
-        exact lt_asymm hc'0 this
-      · refine HMD.continuousOn_sum_green (fun a ha ↦ hSD ha)
-          (HMD.closure_champagne_subset _ _) fun a ha haw ↦ ?_
-        have := HMD.le_rho_of_mem_closure (r := fun _ ↦ c') hSD (Finset.mem_coe.2 ha) haw
-        rw [HMD.rho_self] at this
-        exact this.not_gt hc'0
-      · exact fun w hw ↦ ((harmonicAt_const (1 : ℝ)).sub (hu' w hw)).const_smul (c := m)
-      · exact continuousOn_const.mul (continuousOn_const.sub hu'c)
-      have hzc := frontier_subset_closure hz
-      rcases HMD.mem_frontier_champagne (r := fun _ ↦ c') hsepS hc'1 (fun _ _ ↦ le_rfl) hz
-        with h3 | ⟨hzD, a, ha, haz⟩
-      · rw [hu'circ z hzc h3, sub_self, mul_zero]
-        exact (Finset.sum_eq_zero fun a ha ↦
-          HMD.green_eq_zero_of_mem_sphere (hSD ha) h3).le
-      · rw [hu'bub z hzc a ha haz, sub_zero, mul_one]
-        rw [Finset.mem_coe] at ha
-        have haF : a ∈ F := Finset.mem_of_mem_erase ha
-        have haD := hSD ha
-        have hga : HMD.green a z = l := by rw [HMD.green, haz, hldef, one_div, Real.log_inv]
-        rw [← Finset.add_sum_erase S (fun a ↦ HMD.green a z) ha, hga, hmdef]
-        gcongr
-        have hsubF : S.erase a ⊆ F.erase a :=
-          Finset.erase_subset_erase a (Finset.erase_subset b F)
-        calc ∑ x ∈ S.erase a, HMD.green x z
-            ≤ ∑ x ∈ S.erase a, L * HMD.green x a := by
-              refine Finset.sum_le_sum fun x hx ↦ ?_
-              obtain ⟨hxa, hxS⟩ := Finset.mem_erase.1 hx
-              refine green_le_mul_green haD (hSD hxS) hzD hc'δ ?_ haz.le
-              exact (min_le_left _ _).trans
-                (hsep a (hSΛ ha).1 x (hSΛ hxS).1 (Ne.symm hxa))
-          _ = L * ∑ x ∈ S.erase a, HMD.green x a := by rw [Finset.mul_sum]
-          _ ≤ L * M := by
-              refine mul_le_mul_of_nonneg_left (le_trans ?_ (hmax a haF)) hL0
-              exact Finset.sum_le_sum_of_subset_of_nonneg hsubF fun x hx _ ↦
-                HMD.green_nonneg (hΛ.subset (hF x (Finset.mem_of_mem_erase hx)))
-                  (ball_subset_closedBall haD)
+    have hUm : M ≤ m * (1 - u b) := by
+      refine sum_green_le_mul_one_sub hSD hc'0 hc'1 hu huc hucirc hubub
+        (fun z hzD a ha haz ↦ ?_) hbc'
+      have haF : a ∈ F := Finset.mem_of_mem_erase ha
+      have haD := hSD ha
+      have hga : HMD.green a z = l := by rw [HMD.green, haz, hldef, one_div, Real.log_inv]
+      rw [← Finset.add_sum_erase S (fun a ↦ HMD.green a z) ha, hga, hmdef]
+      gcongr
+      have hsubF : S.erase a ⊆ F.erase a :=
+        Finset.erase_subset_erase a (Finset.erase_subset b F)
+      calc ∑ x ∈ S.erase a, HMD.green x z
+          ≤ ∑ x ∈ S.erase a, L * HMD.green x a := by
+            refine Finset.sum_le_sum fun x hx ↦ ?_
+            obtain ⟨hxa, hxS⟩ := Finset.mem_erase.1 hx
+            refine green_le_mul_green haD (hSD hxS) hzD hc'δ ?_ haz.le
+            exact (min_le_left _ _).trans
+              (hsep a (hSΛ ha).1 x (hSΛ hxS).1 (Ne.symm hxa))
+        _ = L * ∑ x ∈ S.erase a, HMD.green x a := by rw [Finset.mul_sum]
+        _ ≤ L * M := by
+            refine mul_le_mul_of_nonneg_left (le_trans ?_ (hmax a haF)) hL0
+            exact Finset.sum_le_sum_of_subset_of_nonneg hsubF fun x hx _ ↦
+              HMD.green_nonneg (hΛ.subset (hF x (Finset.mem_of_mem_erase hx)))
+                (ball_subset_closedBall haD)
     have h4 : M ≤ m * (1 - η) := hUm.trans (mul_le_mul_of_nonneg_left (by linarith) hm0)
     rw [le_div_iff₀ (by linarith)]
     nlinarith

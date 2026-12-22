@@ -1,6 +1,6 @@
 # M08 — Sampling in `PW_τ`: Theorem 2.2 (`Sampling.lean`)
 
-**Paper**: Theorem 2.2, p. 69 (quoted from Beurling). **Depends on**: M01, M02, M03, M07. **Used by**: M13.
+**Paper**: Theorem 2.2, p. 69 (quoted from Beurling). **Depends on**: M01, M02, M03, M07. **Used by**: no other module.
 
 ## 1. Sufficiency
 ```lean
@@ -45,3 +45,7 @@ theorem theorem2_2 (hτ : 0 < τ) (hΛ : IsSeparatedReal Λ) :
 Let `0 < ε < 1`, `ε' = ε √(2πτ)`, `R` from section 2 for `ε'`. Let `(x, x + r)` with `r > 2R`, `S = Λ ∩ (x, x + r)`, `J = {k : k/τ ∈ (x + R, x + r - R)}`, `#J ≥ τ(r - 2R) - 1`. For `k ∈ J`, `‖φ‖ ≤ 1` and `⟪evalVec τ a, φ⟫ = 0` for `a ∈ S`: the points `a ∈ Λ` with `|a - k/τ| ≤ R`… belong to `S` (take `R` slightly
 smaller or open intervals: `|a - k/τ| ≤ R` and `k/τ ∈ (x+R, x+r-R)` give `a ∈ (x, x+r)`), so `|pwFun τ φ (k/τ)| ≤ ε'`, i.e. `|⟪e_k, φ⟫| ≤ ε`. `card_mul_le_of_forall_orthogonal`: `(τ(r - 2R) - 1)(1 - ε²) ≤ #S`. So `n(x, r) ≥ τ(1-ε²) r - C` (also for `r ≤ 2R`, with `C` large; if `S` is infinite there is nothing to
 prove, but `Λ` is separated). By `le_bnLowerDensity_of_forall` `D⁻_BN ≥ τ(1 - ε²)`; `ε → 0`. ∎
+
+## Implementation notes
+* The weak limit is taken along `Ultrafilter.of atTop`, and the counterexamples of section 2 are translated by `exists_tendsto_translate`.
+* The tail of the sum over `Λ_n` is estimated with `tendsto_setLIntegral_tail` (the integral of an integrable function outside `[-A, A]` tends to `0`).

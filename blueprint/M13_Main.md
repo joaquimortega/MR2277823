@@ -1,6 +1,6 @@
 # M13 — Theorem 3.2 and the constants of Theorems 2.1–2.3 (`Main.lean`)
 
-**Paper**: Theorem 3.2, p. 74, and the statements of pp. 68–70. **Depends on**: all modules; `HMD.theorem3_1`.
+**Paper**: Theorem 3.2, p. 74, and the statements of pp. 68–70. **Depends on**: M01, M03, M04, M06; `HMD.theorem3_1`.
 
 ```lean
 /-- **Theorem 3.2** (Ortega-Cerdà, Seip). For a separated sequence `Λ` in `𝔻`,
@@ -38,3 +38,6 @@ In the printed normalization `|f(z)| ≤ Ce^{τ|Im z|}`, so the space is our `PW
 * *2.1*: `Λ_d`. If `f ∈ PW_{τ/π}` vanishes on `Λ_d`, `MemPW.tsum_lattice` (with `d ≥ τ/π`) gives `∫|f|² = 0`, so `f = 0` on `ℝ` (continuity) and `f = 0` (identity theorem; or `isUniquenessPW_of_accPt` with `Λ = ℝ`). `D_BM(Λ_d) = d < 2τ` (`bmDensity_lattice`).
 * *2.2*: `Λ_d` is sampling for `PW_{τ/π}` by `MemPW.tsum_lattice` (constant `max(d, 1/d)`), and `D⁻_BN(Λ_d) = d < τ` (`bnDensity_lattice`).
 * *2.3*: `Λ_D` with `τ/π < D < τ`: `D⁺_BN = D < τ`, and it is not interpolating for `PW_{τ/π}`, by `bnUpperDensity_le_of_isInterpolatingPW`.
+
+## Implementation notes
+The lattice examples use `injective_intCast_div` and `isSeparatedReal_lattice` (M03) and `MemPW.tsum_lattice` (M01). That the lattice `ℤ/d` is a uniqueness set for `PW_d` is proved from the Parseval identity, and does not use Theorem 2.1.

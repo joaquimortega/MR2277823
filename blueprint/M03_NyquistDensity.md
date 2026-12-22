@@ -100,3 +100,7 @@ midpoint (`|γ_k| ≥ r/2`), or a point `a - b ≠ 0` of `Λ_b` (`≥` the separ
 *Second statement.* Choose `D < D'' < D⁻`; for `r` large `n(x, r) ≥ D''r ≥ Dr` for all `x`. Take `r = M/D`, so every `(c, c + r)` contains at least `M` points of `Λ` (possibly infinitely many).
 For `x ∈ ℝ` and `j ∈ ℤ` choose an injective `σ_j : {i < M} → (Λ - x) ∩ (jr, (j+1)r)` (`Set.exists_subset_encard_eq`, or `Set.Infinite`/`Finset.exists_subset_card_eq`) and
 `γ(jM + i) = σ_j(i)`. `γ` is injective, because the intervals are disjoint and `σ_j` is injective; `|γ_k - k/D| ≤ r = L`.
+
+## Implementation notes
+* The enumeration of the first statement of section 3 is split: `exists_forall_encard_Ico_le` (a cell length `M/D` such that every cell has at most `M` points) and `exists_fill_cell` (the enumeration of one cell).
+* `exists_finset_lattice_Ioo` (the lattice points of an interval as a finite set, with their number up to `1`), `tendsto_ofReal_add_mul_inv` and `bnUpperDensity_insert_le` (one more point does not change the bound of the upper density) are stated here because M04, M06 and M08 use them.

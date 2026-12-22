@@ -1,6 +1,6 @@
 # M07 — Functions of exponential type bounded on the real line (`Bernstein.lean`)
 
-**Depends on**: M01, M03; Mathlib `Analysis.Complex.JensenFormula`, Tau Ceti `Complex.JensenFormula`, `HolomorphicFunctions.Montel.Basic`. **Used by**: M08.
+**Depends on**: M01, M03, `Holomorphic`; Mathlib `Analysis.Complex.JensenFormula`, Tau Ceti `Complex.JensenFormula`, `HolomorphicFunctions.Montel.Basic`. **Used by**: M08.
 
 ## 1. Zeros and type
 ```lean
@@ -54,13 +54,13 @@ Let `f ∈ PW_τ`, `f = 0` on `Λ`, `f ≠ 0`. `f` is bounded on `ℝ` by its ty
 
 ## 4. The common lemma of sections 1 and 3 (prove it first)
 ```lean
-private theorem le_of_forall_exists_zeros {t D C M : ℝ} (hD : 0 < D) (hC : 0 ≤ C)
+private theorem le_of_forall_exists_zeros {t D C M : ℝ} (ht : 0 ≤ t) (hD : 0 < D) (hC : 0 ≤ C)
     (hf : Differentiable ℂ f) (h0 : f 0 ≠ 0)
     (hM : ∀ z : ℂ, ‖f z‖ ≤ M * Real.exp (Real.pi * t * |z.im|))
     (hz : ∀ J : ℕ, ∃ ζ : ℕ → ℂ, InjOn ζ (Iio J) ∧
       ∀ j < J, f (ζ j) = 0 ∧ ‖ζ j‖ ≤ (j + 1) / (2 * D) + C) : D ≤ t
 ```
-*Proof* (no sign of `t` is needed). `R = J/(2D) + C`, `q = ⌈2DC⌉₊`. Jensen: `∑_{j=1}^{J} log((J+2DC)/(j+2DC)) + log|f(0)| ≤ log(max M 1) + 2tR`. Each term is `≥ log((J+q)/(j+q)) ≥ 0`, and by F6 the sum is `≥ J - (q+1)log(J+q) - 1` (also checked numerically for
+*Proof*. `R = J/(2D) + C`, `q = ⌈2DC⌉₊`. Jensen: `∑_{j=1}^{J} log((J+2DC)/(j+2DC)) + log|f(0)| ≤ log(max M 1) + 2tR`. Each term is `≥ log((J+q)/(j+q)) ≥ 0`, and by F6 the sum is `≥ J - (q+1)log(J+q) - 1` (also checked numerically for
 `q < 30`, `J ≤ 500`). Since `2tR = tJ/D + 2tC`, division by `J → ∞` gives `1 ≤ t/D`.
 §1: after translation the zeros `γ_0, γ_1, γ_{-1}, γ_2, …` satisfy the hypothesis with `C = L + |x₀|`. §3: `C = |x₀| + r₀`, because `#(Λ ∩ [x₀-r, x₀+r]) ≥ 2D(r-|x₀|)` for `r ≥ |x₀| + r₀`; take `r = |x₀| + r₀ + j/(2D)`.
 The bound of the factorial (compiled by rv1):
@@ -80,3 +80,8 @@ private theorem log_factorial_le (n : ℕ) (hn : 1 ≤ n) :
     rw [h2] at h3
     nlinarith
 ```
+
+## Implementation notes
+* `le_of_forall_exists_zeros` assumes `0 ≤ t`, which the first version of the text did not (it said that no sign was needed): for `t < 0` the pointwise bound of `log|f|` fails at the zeros of `f`. Both uses have `0 ≤ t`.
+* Jensen's formula is used through the inequality `sum_log_add_le_circleAverage` of `Holomorphic.lean`, for a finite set of zeros; M09 uses the same lemma.
+* In section 2 the normalization of the functions `f_n` (translation, and division by a value close to the supremum) is `exists_normalized`.

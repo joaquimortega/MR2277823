@@ -1,6 +1,6 @@
 # M11 — The first half of Theorem 2.5 (`Korenblum.lean`)
 
-**Paper**: Theorem 2.5, pp. 71–72 (quoted from Korenblum and Seip, with a sketch of a proof by Bruna and Massaneda). **Depends on**: M09 (only `exists_enorm_sq_le_setLIntegral`), M10, `HMD.Disc`. **Used by**: M13. The other half (`Λ` a uniqueness set ⟹ `D_K(Λ) ≥ τ`, i.e. the construction of functions with prescribed zeros) is **not** formalized.
+**Paper**: Theorem 2.5, pp. 71–72 (quoted from Korenblum and Seip, with a sketch of a proof by Bruna and Massaneda). **Depends on**: M09 (only `exists_enorm_sq_le_setLIntegral`), M10, `HMD.Disc`. **Used by**: no other module. The other half (`Λ` a uniqueness set ⟹ `D_K(Λ) ≥ τ`, i.e. the construction of functions with prescribed zeros) is **not** formalized.
 
 The sketch in the paper gives the result up to constants, and one step is wrong: `g(0, y, F(E)) ≥ c(1-|y|)` fails for `y` near the boundary of `F(E)` and near its corners (NOTEBOOK). The proof below is new as far as we know; it is short and gives the sharp constant. Idea: apply the maximum principle to
 `log|f| + ∑_a log 1/|φ_a|` in the domain `Ω = {1 - |z| > c(d(z,E)+η)^{1+ε}}`, which contains the flower and is tangent to the circle at `E`, so that the Green function of `Ω` is comparable to that of `𝔻` on the flower with constant `1 + O(c)`; all harmonic majorants are explicit Poisson integrals. No harmonic measure, no
@@ -121,3 +121,9 @@ theorem theorem2_5_uniqueness (hτ : 0 < τ) (h : ENNReal.ofReal τ < korenblumD
 * *Reduction to `f(0) ≠ 0`*: `f` is not `0`, so `f(z) = z^m g(z)` on `𝔻`, `g` holomorphic, `g(0) ≠ 0` (`AnalyticAt.exists_eventuallyEq_pow_smul_nonzero_iff`, and `g = f/z^m` outside `0`). `g ∈ B_τ`: `|g| ≤ 2^m|f|` for `|z| ≥ 1/2`, `g` bounded for `|z| ≤ 1/2`, where the weight is bounded. `g = 0` on `Λ∩𝔻\{0}`.
 * Let `A > τ`. By section 4 with `τ' = A`, for every finite `S ⊆ (Λ∩F(E))\{0}`, `∑_S log(1/|a|) ≤ Aκ̂(E) + C`; the term of `a = 0` is `ofReal(log(1/0)) = 0`. So `σ(Λ,E) ≤ ofReal(max(Aκ̂(E)+C, 0))` (`ENNReal.tsum_le_of_sum_le`-type), finite, and `σ - Aκ̂ ≤ max(C,0)` as `κ̂ ≥ 0`. Hence `D_K(Λ) ≤ A`. `A ↓ τ`.
 * `theorem2_5_uniqueness` is the contrapositive.
+
+## Implementation notes
+* The function `A` of section 2 is `coneInt`; its integral is estimated in `setLIntegral_coneInt_le` and the bound (ii) is `exists_sq_norm_mul_le_coneInt`.
+* In section 3 the bound `(d+η)^{1+ε} ≤ 3(d+η)` (`rpow_one_add_le`) replaces the one with the factor `9`; steps (a) and (b) are `half_le_rho` and `green_le_div`, and `v_a` is `majorant`.
+* In section 4 the zeros are divided out with `AnalyticOnNhd.exists_eq_prod_pow_smul` (Tau Ceti). The maximum principle is a separate lemma for a holomorphic function with a harmonic majorant on a frontier, `log_norm_apply_zero_le`; the growth on the frontier of `petal` is `mul_log_one_div_le_of_mem_frontier_petal`.
+* `ε = min(1/2, (τ'-τ)/(τ'+τ))`.

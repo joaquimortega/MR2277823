@@ -1,6 +1,6 @@
 # M10 — The Beurling–Carleson entropy (`Entropy.lean`)
 
-**Paper**: p. 71. **Depends on**: `Defs`. **Used by**: M11, M13.
+**Paper**: p. 71. **Depends on**: `Defs`. **Used by**: M11.
 
 `E ⊂ 𝕋` finite; `ℓ_e = arcLength E e` is the length of the arc from `e` counterclockwise to the next point of `E`.
 
@@ -76,3 +76,7 @@ theorem densityOfEntropy_entropyPrinted (Λ : Set ℂ) : densityOfEntropy entrop
 ```
 * `E` = the `N`-th roots of unity (`Polynomial.nthRootsFinset`/`Finset.image` of `k ↦ e^{2πik/N}`), `ℓ_e = 2π/N` for all `e`; `N` terms: `N·(1/N)(log((2/π)(2π/N)) + 1) = log(4/N) + 1`.
 * If some `A > 0` were admissible with the constant `C`, then for all `N` `-A(log(4/N) + 1) ≤ σ - Aκ(E_N) ≤ C`, but `-A(log(4/N)+1) → +∞`. So the infimum is over the empty set and equals `∞`. In particular `D_K(∅) = ∞ > τ`, and Theorem 2.5 would say that `∅` is a uniqueness set.
+
+## Implementation notes
+* `exists_neg_circleAverage_log_infDist_le` holds with `C = 0`. The covering by arcs is `setLIntegral_le_sum_arcs`, stated for any periodic function; the integral over one arc is `setLIntegral_arc_le`.
+* `exists_eq_add_zsmul_two_pi` and `exp_arg_mul_I` (arguments of points of the circle) are public, because M11 uses them. The chord length is Tau Ceti's `dist_circleMap_eq_two_mul_abs_sin`.

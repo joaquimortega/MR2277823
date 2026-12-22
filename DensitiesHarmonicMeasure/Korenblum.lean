@@ -7,7 +7,7 @@ module
 
 public import DensitiesHarmonicMeasure.Bergman
 public import DensitiesHarmonicMeasure.Entropy
-public import HarmonicMeasureDensities.Disc
+public import TauCeti.Analysis.Analytic.ExtractZeros
 
 /-!
 # Zeros of functions of the Bergman space: the first half of Theorem 2.5 (M11)
@@ -39,12 +39,45 @@ open HMD (𝔻)
 
 variable {Λ : Set ℂ} {τ : ℝ} {f : ℂ → ℂ} {u : ℂ → ℝ} {z : ℂ} {E : Finset ℂ}
 
+/-! ## Distances in the disk -/
+
+/-- The point of the circle with the argument of `z` is the closest to `z`. -/
+private theorem norm_circleMap_arg_sub (hz : ‖z‖ ≤ 1) : ‖circleMap 0 1 (arg z) - z‖ = 1 - ‖z‖ := by
+  have h : circleMap 0 1 (arg z) - z = ((1 - ‖z‖ : ℝ) : ℂ) * exp (arg z * I) := by
+    rw [circleMap_zero, ofReal_one, one_mul, ofReal_sub, ofReal_one, sub_mul, one_mul,
+      norm_mul_exp_arg_mul_I]
+  rw [h, norm_mul, norm_exp_ofReal_mul_I, mul_one, norm_real,
+    Real.norm_of_nonneg (sub_nonneg.2 hz)]
+
+/-- `z ↦ d(z, E)` is a Lipschitz function. -/
+private theorem infDist_le_add_norm_sub (E : Finset ℂ) (z ζ : ℂ) :
+    infDist z E ≤ infDist ζ E + ‖z - ζ‖ := by
+  rw [← dist_eq_norm]
+  exact infDist_le_infDist_add_dist
+
+/-- On the unit circle `|1 - ā ζ| = |ζ - a|`. -/
+private theorem norm_one_sub_conj_mul_of_norm_eq_one (a : ℂ) {ζ : ℂ} (hζ : ‖ζ‖ = 1) :
+    ‖1 - conj a * ζ‖ = ‖ζ - a‖ := by
+  rw [Complex.norm_one_sub_conj_mul_comm, Complex.norm_one_sub_conj_mul hζ, norm_sub_rev]
+
 /-! ## Poisson integrals -/
+
+/-- The Poisson kernel on the unit circle. -/
+private theorem poissonKernel_circleMap (z : ℂ) (θ : ℝ) :
+    poissonKernel 0 z (circleMap 0 1 θ) = (1 - ‖z‖ ^ 2) / ‖circleMap 0 1 θ - z‖ ^ 2 := by
+  simp [poissonKernel_def]
+
+/-- The Poisson kernel is nonnegative. -/
+private theorem poissonKernel_circleMap_nonneg (hz : z ∈ 𝔻) (θ : ℝ) :
+    0 ≤ poissonKernel 0 z (circleMap 0 1 θ) := by
+  rw [poissonKernel_circleMap]
+  exact div_nonneg (by nlinarith [norm_nonneg z, mem_ball_zero_iff.1 hz]) (sq_nonneg _)
 
 /-- The Poisson integral of a function on the unit circle. -/
 def poissonInt (u : ℂ → ℝ) (z : ℂ) : ℝ :=
   Real.circleAverage (fun ζ ↦ poissonKernel 0 z ζ * u ζ) 0 1
 
+/-- The Poisson integral at the origin is the mean. -/
 theorem poissonInt_zero (u : ℂ → ℝ) : poissonInt u 0 = Real.circleAverage u 0 1 := by
   refine Real.circleAverage_congr_sphere fun ζ hζ ↦ ?_
   rw [abs_one, mem_sphere_zero_iff_norm] at hζ
@@ -82,6 +115,20 @@ private theorem poissonInt_sum {ι : Type*} {s : Finset ι} {v : ι → ℂ → 
   simp only [poissonInt, Finset.mul_sum]
   exact Real.circleAverage_fun_sum fun i hi ↦ circleIntegrable_poissonKernel_mul (hv i hi) hz
 
+/-- The Poisson integral of a sum of two functions. -/
+private theorem poissonInt_add {v : ℂ → ℝ} (hu : CircleIntegrable u 0 1)
+    (hv : CircleIntegrable v 0 1) (hz : z ∈ 𝔻) :
+    poissonInt (fun ζ ↦ u ζ + v ζ) z = poissonInt u z + poissonInt v z := by
+  simp only [poissonInt, mul_add]
+  exact Real.circleAverage_fun_add (circleIntegrable_poissonKernel_mul hu hz)
+    (circleIntegrable_poissonKernel_mul hv hz)
+
+/-- Poisson integrals commute with scalars. -/
+private theorem poissonInt_const_mul (c : ℝ) (u : ℂ → ℝ) (z : ℂ) :
+    poissonInt (fun ζ ↦ c * u ζ) z = c * poissonInt u z := by
+  simp only [poissonInt, mul_left_comm _ c]
+  exact Real.circleAverage_fun_smul (a := c) (f := fun ζ ↦ poissonKernel 0 z ζ * u ζ)
+
 /-- If `u ≥ 0` and `u ≥ m` at almost all points of the circle at distance at most `2 (1 - |z|)`
 from `z`, then the Poisson integral of `u` at `z` is at least `m / (4π)`. -/
 theorem le_poissonInt (hu : CircleIntegrable u 0 1) (h0 : ∀ ζ ∈ sphere (0 : ℂ) 1, 0 ≤ u ζ)
@@ -92,7 +139,7 @@ theorem le_poissonInt (hu : CircleIntegrable u 0 1) (h0 : ∀ ζ ∈ sphere (0 :
   have hz1 : ‖z‖ < 1 := mem_ball_zero_iff.1 hz
   have hδ0 : 0 < δ := sub_pos.2 hz1
   have hδ1 : δ ≤ 1 := by rw [hδ]; linarith [norm_nonneg z]
-  set α := arg z with hα
+  set α := arg z
   set F : ℝ → ℝ := fun θ ↦ poissonKernel 0 z (circleMap 0 1 θ) * u (circleMap 0 1 θ) with hF
   have hper : Function.Periodic F (2 * Real.pi) := fun θ ↦ by
     simp only [hF, periodic_circleMap 0 1 θ]
@@ -101,27 +148,15 @@ theorem le_poissonInt (hu : CircleIntegrable u 0 1) (h0 : ∀ ζ ∈ sphere (0 :
   have hnorm : ∀ θ, ‖circleMap 0 1 θ‖ = 1 := fun θ ↦ by simp
   have hF0 : ∀ θ, 0 ≤ F θ := by
     intro θ
-    refine mul_nonneg ?_ (h0 _ (mem_sphere_zero_iff_norm.2 (hnorm θ)))
-    rw [poissonKernel_def, sub_zero, sub_zero, hnorm]
-    exact div_nonneg (by nlinarith [norm_nonneg z]) (sq_nonneg _)
+    exact mul_nonneg (poissonKernel_circleMap_nonneg hz θ)
+      (h0 _ (mem_sphere_zero_iff_norm.2 (hnorm θ)))
   have hclose : ∀ θ ∈ Icc (α - δ) (α + δ), ‖circleMap 0 1 θ - z‖ ≤ 2 * δ := by
     intro θ hθ
     have h1 : ‖circleMap 0 1 θ - circleMap 0 1 α‖ ≤ δ := by
-      have h2 : circleMap 0 1 θ - circleMap 0 1 α =
-          circleMap 0 1 α * (exp (I * (θ - α : ℝ)) - 1) := by
-        simp only [circleMap_zero, ofReal_one, one_mul, mul_sub, mul_one, ← Complex.exp_add]
-        push_cast
-        ring_nf
-      rw [h2, norm_mul, hnorm, one_mul]
-      refine Real.norm_exp_I_mul_ofReal_sub_one_le.trans ?_
-      rw [Real.norm_eq_abs, abs_le]
-      exact ⟨by linarith [hθ.1], by linarith [hθ.2]⟩
-    have h3 : ‖circleMap 0 1 α - z‖ = δ := by
-      have h4 : circleMap 0 1 α - z = (δ : ℂ) * exp (α * I) := by
-        have h5 := norm_mul_exp_arg_mul_I z
-        rw [circleMap_zero, ofReal_one, one_mul, hδ, ofReal_sub, ofReal_one, sub_mul, one_mul,
-          hα, h5]
-      rw [h4, norm_mul, norm_exp_ofReal_mul_I, mul_one, norm_real, Real.norm_of_nonneg hδ0.le]
+      have h2 := (lipschitzWith_circleMap 0 1).dist_le_mul θ α
+      rw [dist_eq_norm, Real.dist_eq, map_one, NNReal.coe_one, one_mul] at h2
+      exact h2.trans (abs_le.2 ⟨by linarith [hθ.1], by linarith [hθ.2]⟩)
+    have h3 : ‖circleMap 0 1 α - z‖ = δ := norm_circleMap_arg_sub hz1.le
     have := norm_sub_le_norm_sub_add_norm_sub (circleMap 0 1 θ) (circleMap 0 1 α) z
     linarith
   have hlow : ∀ᵐ θ : ℝ, θ ∈ Icc (α - δ) (α + δ) → m / (4 * δ) ≤ F θ := by
@@ -134,10 +169,10 @@ theorem le_poissonInt (hu : CircleIntegrable u 0 1) (h0 : ∀ ζ ∈ sphere (0 :
       rw [← he, hnorm] at hz1
       exact lt_irrefl _ hz1
     have hP : 1 / (4 * δ) ≤ poissonKernel 0 z (circleMap 0 1 θ) := by
-      rw [poissonKernel_def, sub_zero, sub_zero, hnorm,
+      rw [poissonKernel_circleMap,
         div_le_div_iff₀ (by positivity) (by positivity)]
       have h2 : ‖circleMap 0 1 θ - z‖ ^ 2 ≤ (2 * δ) ^ 2 := by gcongr
-      have h3 : δ ≤ 1 ^ 2 - ‖z‖ ^ 2 := by rw [hδ]; nlinarith [norm_nonneg z]
+      have h3 : δ ≤ 1 - ‖z‖ ^ 2 := by rw [hδ]; nlinarith [norm_nonneg z]
       nlinarith [mul_le_mul_of_nonneg_right h3 (show 0 ≤ 4 * δ by positivity)]
     calc m / (4 * δ) = 1 / (4 * δ) * m := by ring
       _ ≤ F θ := mul_le_mul hP (hθ h1) hm ((by positivity : (0:ℝ) ≤ 1 / (4 * δ)).trans hP)
@@ -179,12 +214,10 @@ theorem poissonInt_log_infDist_le (hE : (E : Set ℂ) ⊆ sphere 0 1) (hne : E.N
   filter_upwards [hcount.ae_notMem volume] with θ hθ
   have hpos : 0 < infDist (circleMap 0 1 θ) E :=
     (E.finite_toSet.isClosed.notMem_iff_infDist_pos hne).1 hθ
-  refine mul_le_mul_of_nonneg_left (Real.log_le_log hpos ?_) ?_
-  · rw [← dist_eq_norm]
-    exact infDist_le_dist_of_mem he
-  · rw [poissonKernel_def, sub_zero, sub_zero, norm_circleMap_zero, abs_one]
-    have := mem_ball_zero_iff.1 hz
-    exact div_nonneg (by nlinarith [norm_nonneg z]) (sq_nonneg _)
+  refine mul_le_mul_of_nonneg_left (Real.log_le_log hpos ?_)
+    (poissonKernel_circleMap_nonneg hz θ)
+  rw [← dist_eq_norm]
+  exact infDist_le_dist_of_mem he
 
 /-! ## The majorants -/
 
@@ -198,11 +231,8 @@ private theorem volume_setOf_norm_circleMap_sub_le {w : ℂ} (hw : w ∈ 𝔻) :
   have hq : 0 < 1 - ‖w‖ ^ 2 := by nlinarith [norm_nonneg w]
   set K := 25 * s ^ 2 / (1 - ‖w‖ ^ 2) with hK
   set P : ℝ → ℝ := fun θ ↦ poissonKernel 0 w (circleMap 0 1 θ) with hP
-  have hPval : ∀ θ, P θ = (1 - ‖w‖ ^ 2) / ‖circleMap 0 1 θ - w‖ ^ 2 := fun θ ↦ by
-    simp [hP, poissonKernel_def]
-  have hP0 : ∀ θ, 0 ≤ P θ := fun θ ↦ by
-    rw [hPval]
-    positivity
+  have hPval : ∀ θ, P θ = (1 - ‖w‖ ^ 2) / ‖circleMap 0 1 θ - w‖ ^ 2 := poissonKernel_circleMap w
+  have hP0 : ∀ θ, 0 ≤ P θ := poissonKernel_circleMap_nonneg hw
   have h1 : CircleIntegrable (fun _ ↦ (1 : ℝ)) 0 1 := circleIntegrable_const _ _ _
   have hPint : IntervalIntegrable P volume 0 (2 * Real.pi) := by
     have := circleIntegrable_poissonKernel_mul h1 hw
@@ -263,72 +293,126 @@ private theorem ae_of_periodic {p : ℝ → Prop} (hp : Function.Periodic p (2 *
   have h2 := hθ _ h1
   rwa [hp.zsmul _ θ] at h2
 
+/-- The density `|f(w)|² (1 - |w|)^{2τ-2}` in the disk, zero outside. -/
+private def growthDensity (τ : ℝ) (f : ℂ → ℂ) (w : ℂ) : ℝ≥0∞ :=
+  ‖𝔻.indicator f w‖ₑ ^ 2 * ENNReal.ofReal ((1 - ‖w‖) ^ (2 * τ - 2))
+
+/-- The set of the `(θ, w)` such that `w` is in a cone with vertex `e^{iθ}`. -/
+private def coneSet : Set (ℝ × ℂ) := {p | ‖circleMap 0 1 p.1 - p.2‖ ≤ 5 * (1 - ‖p.2‖)}
+
+/-- The integral of `|f(w)|² (1 - |w|)^{2τ-2}` over a cone with vertex `e^{iθ}`. -/
+private def coneInt (τ : ℝ) (f : ℂ → ℂ) (θ : ℝ) : ℝ≥0∞ :=
+  ∫⁻ w in 𝔻, coneSet.indicator (fun p ↦ growthDensity τ f p.2) (θ, w)
+
+/-- The integrand of `coneInt` is measurable. -/
+private theorem measurable_coneInt_integrand (hf : DifferentiableOn ℂ f 𝔻) :
+    Measurable (coneSet.indicator fun p : ℝ × ℂ ↦ growthDensity τ f p.2) := by
+  classical
+  have hg : Measurable (𝔻.indicator f) := by
+    have := hf.continuousOn.measurable_piecewise
+      (g := fun _ ↦ (0 : ℂ)) continuousOn_const measurableSet_ball
+    exact this
+  have hk : Measurable (growthDensity τ f) := (hg.eNorm.pow_const 2).mul
+    ((measurable_const.sub measurable_norm).pow_const _).ennreal_ofReal
+  exact (hk.comp measurable_snd).indicator
+    (measurableSet_le (Continuous.measurable (by fun_prop)) (by fun_prop))
+
+/-- `coneInt` is a periodic function of the angle. -/
+private theorem periodic_coneInt : Function.Periodic (coneInt τ f) (2 * Real.pi) := fun θ ↦ by
+  refine lintegral_congr fun w ↦ indicator_eq_indicator ?_ rfl
+  simp only [coneSet, mem_ofPred_eq, periodic_circleMap 0 1 θ]
+
+/-- The density of the Bergman norm in terms of `growthDensity`. -/
+private theorem growthDensity_mul {w : ℂ} (hw : w ∈ 𝔻) :
+    growthDensity τ f w * ENNReal.ofReal (1 - ‖w‖) =
+      ‖f w‖ₑ ^ 2 * ENNReal.ofReal ((1 - ‖w‖) ^ (2 * τ - 1)) := by
+  have h0 : 0 < 1 - ‖w‖ := sub_pos.2 (mem_ball_zero_iff.1 hw)
+  rw [growthDensity, indicator_of_mem hw, mul_assoc,
+    ← ENNReal.ofReal_mul (Real.rpow_nonneg h0.le _), ← Real.rpow_add_one h0.ne']
+  ring_nf
+
+/-- The integral of `coneInt` over the circle is controlled by the Bergman norm (Tonelli). -/
+private theorem setLIntegral_coneInt_le (hf : DifferentiableOn ℂ f 𝔻) :
+    ∫⁻ θ in Ioc 0 (2 * Real.pi), coneInt τ f θ ≤
+      ENNReal.ofReal (50 * Real.pi) * bergmanNormSq τ f := by
+  unfold coneInt
+  rw [lintegral_lintegral_swap
+      (f := fun θ w ↦ coneSet.indicator (fun p ↦ growthDensity τ f p.2) (θ, w))
+      (measurable_coneInt_integrand hf).aemeasurable, bergmanNormSq,
+    ← lintegral_const_mul' _ _ ENNReal.ofReal_ne_top]
+  refine setLIntegral_mono' measurableSet_ball fun w hw ↦ ?_
+  have h1 : (fun θ ↦ coneSet.indicator (fun p ↦ growthDensity τ f p.2) (θ, w)) =
+      {θ | ‖circleMap 0 1 θ - w‖ ≤ 5 * (1 - ‖w‖)}.indicator fun _ ↦ growthDensity τ f w :=
+    funext fun _ ↦ indicator_eq_indicator Iff.rfl rfl
+  have hm : MeasurableSet {θ | ‖circleMap 0 1 θ - w‖ ≤ 5 * (1 - ‖w‖)} :=
+    measurableSet_le ((continuous_circleMap 0 1).sub continuous_const).norm.measurable
+      measurable_const
+  rw [h1, lintegral_indicator_const hm, ← growthDensity_mul hw]
+  refine (mul_le_mul_right (volume_setOf_norm_circleMap_sub_le hw) _).trans_eq ?_
+  rw [ENNReal.ofReal_mul (by positivity : (0 : ℝ) ≤ 50 * Real.pi)]
+  ring
+
+/-- The mean value bound in terms of `coneInt`, at the angles near `z`. -/
+private theorem exists_sq_norm_mul_le_coneInt (τ : ℝ) :
+    ∃ C₁ : ℝ, 0 ≤ C₁ ∧ ∀ f : ℂ → ℂ, DifferentiableOn ℂ f 𝔻 → ∀ z ∈ 𝔻, ∀ θ : ℝ,
+      coneInt τ f θ < ∞ → ‖circleMap 0 1 θ - z‖ ≤ 2 * (1 - ‖z‖) →
+        ‖f z‖ ^ 2 * (1 - ‖z‖) ^ (2 * τ) ≤ C₁ * (coneInt τ f θ).toReal := by
+  obtain ⟨C₀, -, hC₀⟩ := exists_enorm_sq_le_setLIntegral τ
+  refine ⟨3 / 2 * C₀, by positivity, fun f hf z hz θ hθ hclose ↦ ?_⟩
+  set δ := 1 - ‖z‖
+  have hδ0 : 0 < δ := sub_pos.2 (mem_ball_zero_iff.1 hz)
+  have hball : ∫⁻ w in ball z (δ / 2), ‖f w‖ₑ ^ 2 * ENNReal.ofReal ((1 - ‖w‖) ^ (2 * τ - 1)) ≤
+      ENNReal.ofReal (3 / 2 * δ) * coneInt τ f θ := by
+    have hsub : ball z (δ / 2) ⊆ 𝔻 := fun w hw ↦ by
+      rw [mem_ball, dist_eq_norm] at hw
+      rw [mem_ball_zero_iff]
+      linarith [norm_le_norm_add_norm_sub' w z]
+    refine le_trans ?_ (mul_le_mul_right (lintegral_mono_set hsub) _)
+    rw [← lintegral_const_mul' _ _ ENNReal.ofReal_ne_top]
+    refine setLIntegral_mono' measurableSet_ball fun w hw ↦ ?_
+    have hw𝔻 := hsub hw
+    rw [mem_ball, dist_eq_norm] at hw
+    have h1 := norm_le_norm_add_norm_sub' w z
+    have h2 := norm_le_norm_add_norm_sub' z w
+    rw [norm_sub_rev z w] at h2
+    have hmem : (θ, w) ∈ coneSet := by
+      have h3 := norm_sub_le_norm_sub_add_norm_sub (circleMap 0 1 θ) z w
+      rw [norm_sub_rev z w] at h3
+      change ‖circleMap 0 1 θ - w‖ ≤ 5 * (1 - ‖w‖)
+      linarith
+    rw [← growthDensity_mul hw𝔻, indicator_of_mem hmem]
+    rw [mul_comm]
+    exact mul_le_mul_left (ENNReal.ofReal_le_ofReal (by linarith)) _
+  have hmain := (hC₀ f hf z hz).trans (mul_le_mul_right hball _)
+  have hreal : ‖f z‖ ^ 2 * δ ^ (2 * τ + 1) ≤ C₀ * (3 / 2 * δ * (coneInt τ f θ).toReal) := by
+    have h1 := ENNReal.toReal_mono (ENNReal.mul_ne_top ENNReal.coe_ne_top
+      (ENNReal.mul_ne_top ENNReal.ofReal_ne_top hθ.ne)) hmain
+    rwa [ENNReal.toReal_mul, ENNReal.toReal_mul, ENNReal.toReal_mul, ENNReal.toReal_pow,
+      toReal_eNorm, ENNReal.toReal_ofReal (Real.rpow_nonneg hδ0.le _),
+      ENNReal.toReal_ofReal (by positivity : 0 ≤ 3 / 2 * δ), ENNReal.coe_toReal] at h1
+  rw [Real.rpow_add_one hδ0.ne'] at hreal
+  refine le_of_mul_le_mul_right ?_ hδ0
+  linear_combination hreal
+
 /-- The growth of `f ∈ B_τ`, in mean: `log |f(z)| ≤ τ log 1/(1-|z|) + P[u](z)` with `u ≥ 0`
 integrable on the circle. -/
 theorem exists_log_norm_le (hf : MemBergman τ f) :
     ∃ u : ℂ → ℝ, CircleIntegrable u 0 1 ∧ (∀ ζ, 0 ≤ u ζ) ∧
       ∀ z ∈ 𝔻, f z ≠ 0 → Real.log ‖f z‖ ≤ τ * Real.log (1 / (1 - ‖z‖)) + poissonInt u z := by
-  classical
-  obtain ⟨C₀, -, hC₀⟩ := exists_enorm_sq_le_setLIntegral τ
-  set g : ℂ → ℂ := 𝔻.indicator f with hg
-  have hgm : Measurable g := by
-    have := hf.differentiableOn.continuousOn.measurable_piecewise
-      (g := fun _ ↦ (0 : ℂ)) continuousOn_const measurableSet_ball
-    exact this
-  set k : ℂ → ℝ≥0∞ := fun w ↦ ‖g w‖ₑ ^ 2 * ENNReal.ofReal ((1 - ‖w‖) ^ (2 * τ - 2)) with hk
-  have hkm : Measurable k := by
-    simp only [hk]
-    exact (hgm.eNorm.pow_const 2).mul
-      ((measurable_const.sub measurable_norm).pow_const _).ennreal_ofReal
-  set T : Set (ℝ × ℂ) := {p | ‖circleMap 0 1 p.1 - p.2‖ ≤ 5 * (1 - ‖p.2‖)} with hT
-  have hTm : MeasurableSet T :=
-    measurableSet_le (Continuous.measurable (by fun_prop)) (by fun_prop)
-  set K : ℝ → ℂ → ℝ≥0∞ := fun θ w ↦ T.indicator (fun p ↦ k p.2) (θ, w) with hK
-  have hKm : Measurable (Function.uncurry K) := (hkm.comp measurable_snd).indicator hTm
-  set A : ℝ → ℝ≥0∞ := fun θ ↦ ∫⁻ w in 𝔻, K θ w with hA
-  have hAm : Measurable A := hKm.lintegral_prod_right'
-  have hAper : Function.Periodic A (2 * Real.pi) := fun θ ↦ by
-    simp only [hA, hK, hT, indicator, mem_ofPred_eq, periodic_circleMap 0 1 θ]
-  -- `A` has a finite integral
-  have hkw : ∀ w ∈ 𝔻, k w * ENNReal.ofReal (1 - ‖w‖) =
-      ‖f w‖ₑ ^ 2 * ENNReal.ofReal ((1 - ‖w‖) ^ (2 * τ - 1)) := by
-    intro w hw
-    have h0 : 0 < 1 - ‖w‖ := sub_pos.2 (mem_ball_zero_iff.1 hw)
-    simp only [hk, hg, indicator_of_mem hw]
-    rw [mul_assoc, ← ENNReal.ofReal_mul (Real.rpow_nonneg h0.le _), ← Real.rpow_add_one h0.ne']
-    ring_nf
-  have hAfin : ∫⁻ θ in Ioc 0 (2 * Real.pi), A θ ≠ ∞ := by
-    have hbound : ∫⁻ θ in Ioc 0 (2 * Real.pi), A θ ≤
-        ENNReal.ofReal (50 * Real.pi) * bergmanNormSq τ f := by
-      rw [hA, lintegral_lintegral_swap hKm.aemeasurable, bergmanNormSq,
-        ← lintegral_const_mul' _ _ ENNReal.ofReal_ne_top]
-      refine setLIntegral_mono' measurableSet_ball fun w hw ↦ ?_
-      have h1 : (fun θ ↦ K θ w) =
-          {θ | ‖circleMap 0 1 θ - w‖ ≤ 5 * (1 - ‖w‖)}.indicator fun _ ↦ k w := by
-        ext θ
-        simp only [hK, hT, indicator, mem_ofPred_eq]
-      have hm : MeasurableSet {θ | ‖circleMap 0 1 θ - w‖ ≤ 5 * (1 - ‖w‖)} :=
-        measurableSet_le ((continuous_circleMap 0 1).sub continuous_const).norm.measurable
-          measurable_const
-      rw [h1, lintegral_indicator_const hm, ← hkw w hw]
-      refine (mul_le_mul_right (volume_setOf_norm_circleMap_sub_le hw) _).trans_eq ?_
-      rw [ENNReal.ofReal_mul (by positivity : (0 : ℝ) ≤ 50 * Real.pi)]
-      ring
-    exact ne_top_of_le_ne_top (ENNReal.mul_ne_top ENNReal.ofReal_ne_top hf.norm_lt_top.ne) hbound
-  set C₁ : ℝ := 3 / 2 * C₀ with hC₁
-  have hC₁0 : 0 ≤ C₁ := by positivity
+  obtain ⟨C₁, hC₁0, hC₁⟩ := exists_sq_norm_mul_le_coneInt τ
+  set A : ℝ → ℝ≥0∞ := coneInt τ f
+  have hAm : Measurable A :=
+    (measurable_coneInt_integrand hf.differentiableOn).lintegral_prod_right'
+  have hAper : Function.Periodic A (2 * Real.pi) := periodic_coneInt
+  have hAfin : ∫⁻ θ in Ioc 0 (2 * Real.pi), A θ ≠ ∞ :=
+    ne_top_of_le_ne_top (ENNReal.mul_ne_top ENNReal.ofReal_ne_top hf.norm_lt_top.ne)
+      (setLIntegral_coneInt_le hf.differentiableOn)
   set U : ℝ → ℝ := fun θ ↦ 2 * Real.pi * Real.log (1 + C₁ * (A θ).toReal) with hU
   set u : ℂ → ℝ := fun ζ ↦ U (arg ζ) with hu
   have huU : ∀ θ, u (circleMap 0 1 θ) = U θ := by
     intro θ
-    have h1 : exp (arg (circleMap 0 1 θ) * I) = exp (θ * I) := by
-      have h2 := norm_mul_exp_arg_mul_I (circleMap 0 1 θ)
-      rw [norm_circleMap_zero, abs_one, ofReal_one, one_mul] at h2
-      exact h2.trans (by rw [circleMap_zero, ofReal_one, one_mul])
-    obtain ⟨n, hn⟩ := exp_eq_exp_iff_exists_int.1 h1
-    have h3 : arg (circleMap 0 1 θ) = θ + n • (2 * Real.pi) := by
-      have := congrArg Complex.im hn
-      simpa using this
+    obtain ⟨n, h3⟩ := exists_eq_add_zsmul_two_pi (a := arg (circleMap 0 1 θ)) (b := θ) (by
+      rw [exp_arg_mul_I (by simp), circleMap_zero, ofReal_one, one_mul])
     have h4 : A (arg (circleMap 0 1 θ)) = A θ := by rw [h3]; exact hAper.zsmul n θ
     simp only [hu, hU, h4]
   have h1U : ∀ θ, 1 ≤ 1 + C₁ * (A θ).toReal := fun θ ↦
@@ -360,44 +444,8 @@ theorem exists_log_norm_le (hf : MemBergman τ f) :
     refine le_poissonInt huint (fun ζ _ ↦ hu0 ζ) hz ?_
     filter_upwards [hfin] with θ hθ hclose
     rw [huU]
-    -- the mean value bound against `A θ`
-    have hball : ∫⁻ w in ball z (δ / 2), ‖f w‖ₑ ^ 2 * ENNReal.ofReal ((1 - ‖w‖) ^ (2 * τ - 1)) ≤
-        ENNReal.ofReal (3 / 2 * δ) * A θ := by
-      have hsub : ball z (δ / 2) ⊆ 𝔻 := fun w hw ↦ by
-        rw [mem_ball, dist_eq_norm] at hw
-        rw [mem_ball_zero_iff]
-        linarith [norm_le_norm_add_norm_sub' w z]
-      refine le_trans ?_ (mul_le_mul_right (lintegral_mono_set hsub) _)
-      rw [← lintegral_const_mul' _ _ ENNReal.ofReal_ne_top]
-      refine setLIntegral_mono' measurableSet_ball fun w hw ↦ ?_
-      have hw𝔻 := hsub hw
-      rw [mem_ball, dist_eq_norm] at hw
-      have h1 := norm_le_norm_add_norm_sub' w z
-      have h2 := norm_le_norm_add_norm_sub' z w
-      rw [norm_sub_rev z w] at h2
-      have hmem : (θ, w) ∈ T := by
-        have h3 := norm_sub_le_norm_sub_add_norm_sub (circleMap 0 1 θ) z w
-        rw [norm_sub_rev z w] at h3
-        change ‖circleMap 0 1 θ - w‖ ≤ 5 * (1 - ‖w‖)
-        linarith
-      rw [← hkw w hw𝔻]
-      simp only [hK, indicator_of_mem hmem]
-      rw [mul_comm]
-      exact mul_le_mul_left (ENNReal.ofReal_le_ofReal (by linarith)) _
-    have hmain := (hC₀ f hf.differentiableOn z hz).trans (mul_le_mul_right hball _)
-    have hreal : ‖f z‖ ^ 2 * δ ^ (2 * τ + 1) ≤ C₀ * (3 / 2 * δ * (A θ).toReal) := by
-      have h1 := ENNReal.toReal_mono (ENNReal.mul_ne_top ENNReal.coe_ne_top
-        (ENNReal.mul_ne_top ENNReal.ofReal_ne_top hθ.ne)) hmain
-      rwa [ENNReal.toReal_mul, ENNReal.toReal_mul, ENNReal.toReal_mul, ENNReal.toReal_pow,
-        toReal_eNorm, ENNReal.toReal_ofReal (Real.rpow_nonneg hδ0.le _),
-        ENNReal.toReal_ofReal (by positivity : 0 ≤ 3 / 2 * δ), ENNReal.coe_toReal] at h1
     have hreal' : ‖f z‖ ^ 2 * δ ^ (2 * τ) ≤ 1 + C₁ * (A θ).toReal := by
-      rw [Real.rpow_add_one hδ0.ne'] at hreal
-      have h2 : ‖f z‖ ^ 2 * δ ^ (2 * τ) ≤ C₁ * (A θ).toReal := by
-        refine le_of_mul_le_mul_right ?_ hδ0
-        rw [hC₁]
-        linear_combination hreal
-      linarith
+      linarith [hC₁ f hf.differentiableOn z hz θ hθ hclose]
     have hfz0 : 0 < ‖f z‖ := norm_pos_iff.2 hfz
     have hlog := Real.log_le_log (mul_pos (pow_pos hfz0 2) (Real.rpow_pos_of_pos hδ0 _)) hreal'
     rw [Real.log_mul (pow_pos hfz0 2).ne' (Real.rpow_pos_of_pos hδ0 _).ne', Real.log_pow,
@@ -414,6 +462,53 @@ theorem exists_log_norm_le (hf : MemBergman τ f) :
 its points close to `E`. -/
 def petal (E : Finset ℂ) (c η ε : ℝ) : Set ℂ :=
   {z | c * (infDist z E + η) ^ (1 + ε) < 1 - ‖z‖}
+
+/-- The function which defines the boundary of `petal` is continuous. -/
+private theorem continuous_boundary (E : Finset ℂ) (c η : ℝ) {ε : ℝ} (hε : 0 < ε) :
+    Continuous fun z : ℂ ↦ c * (infDist z E + η) ^ (1 + ε) := by
+  have h1 : Continuous fun z : ℂ ↦ infDist z E + η :=
+    (continuous_infDist_pt (E : Set ℂ)).add continuous_const
+  exact continuous_const.mul (h1.rpow_const fun _ ↦ Or.inr (by linarith))
+
+/-- The set `petal` is open. -/
+private theorem isOpen_petal (E : Finset ℂ) (c η : ℝ) {ε : ℝ} (hε : 0 < ε) :
+    IsOpen (petal E c η ε) :=
+  isOpen_lt (continuous_boundary E c η hε) (continuous_const.sub continuous_norm)
+
+/-- The equation of the frontier of `petal`. -/
+private theorem one_sub_norm_eq_of_mem_frontier_petal {c η ε : ℝ} (hε : 0 < ε)
+    (hz : z ∈ frontier (petal E c η ε)) : 1 - ‖z‖ = c * (infDist z E + η) ^ (1 + ε) := by
+  rw [(isOpen_petal E c η hε).frontier_eq] at hz
+  exact le_antisymm (not_lt.1 hz.2) (closure_lt_subset_le (continuous_boundary E c η hε)
+    (continuous_const.sub continuous_norm) hz.1)
+
+/-- `petal` is contained in a smaller disk. -/
+private theorem petal_subset_closedBall {c η ε : ℝ} (hc : 0 ≤ c) (hη : 0 ≤ η) (hε : 0 < ε) :
+    petal E c η ε ⊆ closedBall 0 (1 - c * η ^ (1 + ε)) := fun z hz ↦ by
+  have h1 : c * η ^ (1 + ε) ≤ c * (infDist z E + η) ^ (1 + ε) :=
+    mul_le_mul_of_nonneg_left (Real.rpow_le_rpow hη
+      (le_add_of_nonneg_left infDist_nonneg) (by linarith)) hc
+  have h2 : c * (infDist z E + η) ^ (1 + ε) < 1 - ‖z‖ := hz
+  rw [mem_closedBall_zero_iff]
+  linarith
+
+/-- The origin belongs to `petal`. -/
+private theorem zero_mem_petal {c η ε : ℝ} (hc : c ≤ 1 / 8) (hη : 0 < η) (hη1 : η ≤ 1)
+    (hε : 0 < ε) (hε1 : ε ≤ 1) (hne : E.Nonempty) (hE : (E : Set ℂ) ⊆ sphere 0 1) :
+    (0 : ℂ) ∈ petal E c η ε := by
+  have hd0 : infDist (0 : ℂ) E ≤ 1 := by
+    obtain ⟨e, he⟩ := hne
+    refine (infDist_le_dist_of_mem (Finset.mem_coe.2 he)).trans_eq ?_
+    rw [dist_zero_left, mem_sphere_zero_iff_norm.1 (hE he)]
+  change c * (infDist (0 : ℂ) E + η) ^ (1 + ε) < 1 - ‖(0 : ℂ)‖
+  have h1 : (infDist (0 : ℂ) E + η) ^ (1 + ε) ≤ 2 ^ (2 : ℝ) :=
+    (Real.rpow_le_rpow (add_nonneg infDist_nonneg hη.le) (by linarith) (by linarith)).trans
+      (Real.rpow_le_rpow_of_exponent_le one_le_two (by linarith))
+  rw [Real.rpow_two] at h1
+  have h2 := mul_le_mul hc h1
+    (Real.rpow_nonneg (add_nonneg infDist_nonneg hη.le) _) (by norm_num : (0 : ℝ) ≤ 1 / 8)
+  rw [norm_zero]
+  linarith
 
 /-- The mean of `|ζ - b|^{ε-1}` on the circle does not depend on the point `b` of the circle. -/
 private theorem exists_circleAverage_rpow_sub_le {ε : ℝ} (hε : 0 < ε) (hε1 : ε ≤ 1) :
@@ -489,35 +584,21 @@ private theorem exists_circleAverage_rpow_sub_le {ε : ℝ} (hε : 0 < ε) (hε1
   rw [zero_add, neg_add_eq_sub] at h1
   rw [h1]
 
-/-- The function which defines the boundary of `petal` is continuous. -/
-private theorem continuous_boundary (E : Finset ℂ) (c η : ℝ) {ε : ℝ} (hε : 0 < ε) :
-    Continuous fun z : ℂ ↦ c * (infDist z E + η) ^ (1 + ε) := by
-  have h1 : Continuous fun z : ℂ ↦ infDist z E + η :=
-    (continuous_infDist_pt (E : Set ℂ)).add continuous_const
-  have h2 : 0 ≤ 1 + ε := by linarith
-  exact continuous_const.mul (h1.rpow_const fun _ ↦ Or.inr h2)
-
 /-- A point of the flower of `E` is in the disk, at distance at most `2 (1 - |a|)` from `E`. -/
 private theorem norm_lt_one_and_infDist_le_of_mem_flower {a : ℂ} (ha : a ∈ flower E) :
     ‖a‖ < 1 ∧ infDist a E ≤ 2 * (1 - ‖a‖) := by
-  have hdist : ∀ z ζ : ℂ, infDist z E ≤ infDist ζ E + ‖z - ζ‖ := fun z ζ ↦ by
-    rw [← dist_eq_norm]
-    exact infDist_le_infDist_add_dist
   obtain ⟨ha1, ha2⟩ := ha
   have ha1' : ‖a‖ < 1 := mem_ball_zero_iff.1 ha1
   refine ⟨ha1', ?_⟩
   rcases eq_or_ne a 0 with rfl | ha0
   · simp only [norm_zero, ofReal_zero, div_zero, sub_zero] at ha2 ⊢
     linarith
-  have h1 : ‖a - a / ‖a‖‖ = 1 - ‖a‖ := by
-    have h2 : (‖a‖ : ℂ) ≠ 0 := ofReal_ne_zero.2 (norm_ne_zero_iff.2 ha0)
-    have h3 : a - a / ‖a‖ = -(((1 - ‖a‖ : ℝ) : ℂ) * (a / ‖a‖)) := by
-      push_cast
-      field_simp
-      ring
-    rw [h3, norm_neg, norm_mul, norm_real, Real.norm_of_nonneg (sub_pos.2 ha1').le,
-      norm_div, norm_real, norm_norm, div_self (norm_ne_zero_iff.2 ha0), mul_one]
-  have := hdist a (a / ‖a‖)
+  have h1 : a / ‖a‖ = circleMap 0 1 (arg a) := by
+    rw [circleMap_zero, ofReal_one, one_mul,
+      div_eq_iff (ofReal_ne_zero.2 (norm_ne_zero_iff.2 ha0)), mul_comm, norm_mul_exp_arg_mul_I]
+  have h2 := norm_circleMap_arg_sub ha1'.le
+  rw [← h1, norm_sub_rev] at h2
+  have := infDist_le_add_norm_sub E a (a / ‖a‖)
   linarith
 
 /-- `x^{1+ε} ≤ 3x` for `0 ≤ x ≤ 3` and `0 < ε ≤ 1`. -/
@@ -531,18 +612,11 @@ private theorem rpow_one_add_le {ε x : ℝ} (hε : 0 < ε) (hε1 : ε ≤ 1) (h
     _ ≤ 3 ^ (1 : ℝ) := Real.rpow_le_rpow_of_exponent_le (by norm_num) hε1
     _ = 3 := Real.rpow_one 3
 
-/-- On the unit circle `|1 - ā ζ| = |ζ - a|`. -/
-private theorem norm_one_sub_conj_mul (a : ℂ) {ζ : ℂ} (hζ : ‖ζ‖ = 1) :
-    ‖1 - conj a * ζ‖ = ‖ζ - a‖ := by
-  have h1 : ζ * conj ζ = 1 := by rw [Complex.mul_conj', hζ]; norm_num
-  have h2 : 1 - conj a * ζ = ζ * conj (ζ - a) := by
-    rw [map_sub, mul_sub, h1, mul_comm]
-  rw [h2, norm_mul, hζ, one_mul, RCLike.norm_conj]
-
 /-- The majorant of the Green function with pole `a`, on the unit circle. -/
 private def majorant (E : Finset ℂ) (c η ε : ℝ) (a ζ : ℂ) : ℝ :=
   1152 * Real.pi * c * (infDist ζ E + η) ^ (1 + ε) * (1 - ‖a‖) / ‖1 - conj a * ζ‖ ^ 2
 
+/-- The majorant is integrable on the circle. -/
 private theorem circleIntegrable_majorant {c η ε : ℝ} (hε : 0 < ε) {a : ℂ} (ha : ‖a‖ < 1) :
     CircleIntegrable (majorant E c η ε a) 0 1 := by
   refine ContinuousOn.circleIntegrable zero_le_one (ContinuousOn.div ?_ (by fun_prop)
@@ -551,7 +625,7 @@ private theorem circleIntegrable_majorant {c η ε : ℝ} (hε : 0 < ε) {a : �
     exact ((continuous_infDist_pt _).add continuous_const).rpow_const
       fun _ ↦ Or.inr (by linarith)
   · rw [mem_sphere_zero_iff_norm] at hζ
-    rw [norm_one_sub_conj_mul a hζ]
+    rw [norm_one_sub_conj_mul_of_norm_eq_one a hζ]
     have h1 := norm_sub_norm_le ζ a
     exact pow_ne_zero _ (by linarith)
 
@@ -569,27 +643,9 @@ private theorem circleAverage_majorant_le {c η ε I₀ : ℝ} (hc0 : 0 < c) (h�
   set t := 1 - ‖a‖ with ht
   have ht0 : 0 < t := sub_pos.2 ha1
   set d : ℂ → ℝ := fun z ↦ infDist z E with hd
-  have hdist : ∀ z ζ : ℂ, infDist z E ≤ infDist ζ E + ‖z - ζ‖ := fun z ζ ↦ by
-    rw [← dist_eq_norm]
-    exact infDist_le_infDist_add_dist
-  set b : ℂ := if a = 0 then 1 else a / ‖a‖ with hb
-  have hb1 : b ∈ sphere (0 : ℂ) 1 := by
-    rw [mem_sphere_zero_iff_norm, hb]
-    split_ifs with h
-    · exact norm_one
-    · rw [norm_div, norm_real, norm_norm, div_self (norm_ne_zero_iff.2 h)]
-  have hab : ‖a - b‖ = t := by
-    rw [hb]
-    split_ifs with h
-    · simp [ht, h]
-    have h2 : (‖a‖ : ℂ) ≠ 0 := ofReal_ne_zero.2 (norm_ne_zero_iff.2 h)
-    have h3 : a - a / ‖a‖ = -((t : ℂ) * (a / ‖a‖)) := by
-      rw [ht]
-      push_cast
-      field_simp
-      ring
-    rw [h3, norm_neg, norm_mul, norm_real, Real.norm_of_nonneg ht0.le, norm_div, norm_real,
-      norm_norm, div_self (norm_ne_zero_iff.2 h), mul_one]
+  set b : ℂ := circleMap 0 1 (arg a)
+  have hb1 : b ∈ sphere (0 : ℂ) 1 := circleMap_mem_sphere 0 zero_le_one _
+  have hab : ‖a - b‖ = t := by rw [norm_sub_rev, norm_circleMap_arg_sub ha1.le]
   obtain ⟨hbint, hbavg⟩ := hI b hb1
   set K : ℝ := 32 * C₂ * c * t with hK
   have : 0 ≤ K := by positivity
@@ -611,7 +667,7 @@ private theorem circleAverage_majorant_le {c η ε I₀ : ℝ} (hc0 : 0 < c) (h�
       linarith
     have hr0 : 0 < r := ht0.trans_le htr
     have hdζ : d ζ + η ≤ 4 * r := by
-      have h1 := hdist ζ a
+      have h1 := infDist_le_add_norm_sub E ζ a
       simp only [hd]
       linarith
     have hζb2 : ‖ζ - b‖ ≤ 2 * r := by
@@ -636,7 +692,7 @@ private theorem circleAverage_majorant_le {c η ε I₀ : ℝ} (hc0 : 0 < c) (h�
       rw [← Real.rpow_natCast r 2, ← Real.rpow_add hr0]
       norm_num
       ring_nf
-    simp only [majorant, norm_one_sub_conj_mul a hζ, ← hC₂, ← hr, ← ht]
+    simp only [majorant, norm_one_sub_conj_mul_of_norm_eq_one a hζ, ← hC₂, ← hr, ← ht]
     rw [div_le_iff₀ (by positivity)]
     calc C₂ * c * (d ζ + η) ^ (1 + ε) * t
         ≤ C₂ * c * (16 * (r ^ (ε - 1) * r ^ 2)) * t := by
@@ -647,6 +703,65 @@ private theorem circleAverage_majorant_le {c η ε I₀ : ℝ} (hc0 : 0 < c) (h�
   refine hmono.trans_eq ?_
   rw [← hbavg]
   exact Real.circleAverage_fun_smul (a := K) (f := fun ζ ↦ ‖ζ - b‖ ^ (ε - 1))
+
+/-- A point `z` of the disk that is much closer to the circle than to `E` is far, in the
+pseudohyperbolic distance, from the points `a` of the flower. -/
+private theorem half_le_rho {c η : ℝ} (hc0 : 0 < c) (hc1 : c ≤ 1 / 200) (hz𝔻 : z ∈ 𝔻)
+    (hδD : 1 - ‖z‖ ≤ 3 * c * (infDist z E + η)) {a : ℂ} (ha𝔻 : a ∈ 𝔻)
+    (hda : infDist a E ≤ 2 * (1 - ‖a‖)) (htη : η ≤ 1 - ‖a‖) : 1 / 2 ≤ HMD.rho a z := by
+  have ha1 : ‖a‖ < 1 := mem_ball_zero_iff.1 ha𝔻
+  set t := 1 - ‖a‖ with ht
+  have ht0 : 0 < t := sub_pos.2 ha1
+  set δ := 1 - ‖z‖ with hδ
+  set D := ‖1 - z * conj a‖
+  have hD00 : 0 < D := norm_pos_iff.2 (by
+    rw [mul_comm]
+    exact HMD.one_sub_conj_mul_ne_zero ha𝔻 (ball_subset_closedBall hz𝔻))
+  by_contra hlt
+  rw [not_le] at hlt
+  have h1 := HMD.one_sub_norm_mul_le ha𝔻 hz𝔻 hlt.le
+  rw [← ht, ← hδ] at h1
+  have h2 : ‖z - a‖ / D < 1 / 2 := by
+    rw [HMD.rho, norm_div, norm_sub_rev] at hlt
+    exact hlt
+  rw [div_lt_iff₀ hD00] at h2
+  have h3 : D ≤ 2 * t + ‖z - a‖ := by
+    have h4 : 1 - z * conj a = (1 - a * conj a) + conj a * (a - z) := by ring
+    have h5 : ‖1 - a * conj a‖ = 1 - ‖a‖ ^ 2 := by
+      have h6 : 1 - ‖a‖ ^ 2 = t * (1 + ‖a‖) := by rw [ht]; ring
+      rw [Complex.mul_conj', ← ofReal_pow, ← ofReal_one, ← ofReal_sub, norm_real,
+        Real.norm_of_nonneg (h6 ▸ mul_nonneg ht0.le (by positivity))]
+    have h7 := norm_add_le (1 - a * conj a) (conj a * (a - z))
+    rw [← h4, h5, norm_mul, RCLike.norm_conj, norm_sub_rev a] at h7
+    have h8 := mul_le_of_le_one_left (norm_nonneg (z - a)) ha1.le
+    have h9 : 1 - ‖a‖ ^ 2 ≤ 2 * t := by rw [ht]; nlinarith [sq_nonneg (1 - ‖a‖)]
+    linarith
+  have h10 : infDist z E ≤ 4 * t := by
+    have h11 := infDist_le_add_norm_sub E z a
+    linarith
+  have := mul_le_mul_of_nonneg_left (show infDist z E + η ≤ 5 * t by linarith) hc0.le
+  have := mul_le_mul_of_nonneg_right hc1 ht0.le
+  linarith
+
+/-- The size of the Green function away from its pole. -/
+private theorem green_le_div {a : ℂ} (ha𝔻 : a ∈ 𝔻) (hz𝔻 : z ∈ 𝔻) (hρ : 1 / 2 ≤ HMD.rho a z) :
+    HMD.green a z ≤ 8 * (1 - ‖z‖) * (1 - ‖a‖) / ‖1 - z * conj a‖ ^ 2 := by
+  have ha1 : ‖a‖ < 1 := mem_ball_zero_iff.1 ha𝔻
+  have hz1 : ‖z‖ < 1 := mem_ball_zero_iff.1 hz𝔻
+  set t := 1 - ‖a‖ with ht
+  set δ := 1 - ‖z‖ with hδ
+  set D := ‖1 - z * conj a‖ with hD
+  have hD00 : 0 < D := norm_pos_iff.2 (by
+    rw [mul_comm]
+    exact HMD.one_sub_conj_mul_ne_zero ha𝔻 (ball_subset_closedBall hz𝔻))
+  refine (HMD.green_le_of_le_rho ha𝔻 hz𝔻 (by norm_num) hρ).trans ?_
+  rw [HMD.one_sub_rho_sq ha𝔻 hz𝔻, ← hD]
+  have h1 : 1 - ‖a‖ ^ 2 ≤ 2 * t := by rw [ht]; nlinarith [sq_nonneg (1 - ‖a‖)]
+  have h2 : 1 - ‖z‖ ^ 2 ≤ 2 * δ := by rw [hδ]; nlinarith [sq_nonneg (1 - ‖z‖)]
+  have h3 : 0 ≤ 1 - ‖z‖ ^ 2 := by nlinarith [norm_nonneg z]
+  have h4 := mul_le_mul h1 h2 h3 (by positivity)
+  rw [div_right_comm, div_le_div_iff_of_pos_right (by positivity)]
+  linarith
 
 /-- At a point of the boundary of the petal the Green function with a pole in the flower is at most
 the Poisson integral of the majorant. -/
@@ -659,9 +774,6 @@ private theorem green_le_poissonInt_majorant {c η ε : ℝ} (hc0 : 0 < c) (hc1 
   set t := 1 - ‖a‖ with ht
   have ht0 : 0 < t := sub_pos.2 ha1
   set d : ℂ → ℝ := fun z ↦ infDist z E with hd
-  have hdist : ∀ z ζ : ℂ, infDist z E ≤ infDist ζ E + ‖z - ζ‖ := fun z ζ ↦ by
-    rw [← dist_eq_norm]
-    exact infDist_le_infDist_add_dist
   have hdz0 : 0 ≤ d z := infDist_nonneg
   have hD0 : 0 < d z + η := by linarith
   set δ := 1 - ‖z‖ with hδ
@@ -686,43 +798,9 @@ private theorem green_le_poissonInt_majorant {c η ε : ℝ} (hc0 : 0 < c) (hc1 
     have h2 := mul_le_of_le_one_right (norm_nonneg z) ha1.le
     linarith
   have hD00 : 0 < D := hδ0.trans_le hDδ
-  have hρ : 1 / 2 ≤ HMD.rho a z := by
-    by_contra hlt
-    rw [not_le] at hlt
-    have h1 := HMD.one_sub_norm_mul_le ha𝔻 hz𝔻 hlt.le
-    rw [← ht, ← hδ] at h1
-    have h2 : ‖z - a‖ / D < 1 / 2 := by
-      rw [HMD.rho, norm_div, norm_sub_rev] at hlt
-      exact hlt
-    rw [div_lt_iff₀ hD00] at h2
-    have h3 : D ≤ 2 * t + ‖z - a‖ := by
-      have h4 : 1 - z * conj a = (1 - a * conj a) + conj a * (a - z) := by ring
-      have h5 : ‖1 - a * conj a‖ = 1 - ‖a‖ ^ 2 := by
-        have h6 : 1 - ‖a‖ ^ 2 = t * (1 + ‖a‖) := by rw [ht]; ring
-        rw [Complex.mul_conj', ← ofReal_pow, ← ofReal_one, ← ofReal_sub, norm_real,
-          Real.norm_of_nonneg (h6 ▸ mul_nonneg ht0.le (by positivity))]
-      have h7 := norm_add_le (1 - a * conj a) (conj a * (a - z))
-      rw [← h4, h5, norm_mul, RCLike.norm_conj, norm_sub_rev a] at h7
-      have h8 := mul_le_of_le_one_left (norm_nonneg (z - a)) ha1.le
-      have h9 : 1 - ‖a‖ ^ 2 ≤ 2 * t := by rw [ht]; nlinarith [sq_nonneg (1 - ‖a‖)]
-      linarith
-    have h10 : d z ≤ 4 * t := by
-      have h11 := hdist z a
-      simp only [hd]
-      linarith
-    have := mul_le_mul_of_nonneg_left (show d z + η ≤ 5 * t by linarith) hc0.le
-    have := mul_le_mul_of_nonneg_right hc1 ht0.le
-    linarith
-  have hgreen : HMD.green a z ≤ 8 * δ * t / D ^ 2 := by
-    refine (HMD.green_le_of_le_rho ha𝔻 hz𝔻 (by norm_num) hρ).trans ?_
-    rw [HMD.one_sub_rho_sq ha𝔻 hz𝔻, ← hD]
-    have h1 : 1 - ‖a‖ ^ 2 ≤ 2 * t := by rw [ht]; nlinarith [sq_nonneg (1 - ‖a‖)]
-    have h2 : 1 - ‖z‖ ^ 2 ≤ 2 * δ := by rw [hδ]; nlinarith [sq_nonneg (1 - ‖z‖)]
-    have h3 : 0 ≤ 1 - ‖z‖ ^ 2 := by nlinarith [norm_nonneg z]
-    have h4 := mul_le_mul h1 h2 h3 (by positivity)
-    rw [div_right_comm, div_le_div_iff_of_pos_right (by positivity)]
-    linarith
-  refine hgreen.trans ?_
+  have hρ : 1 / 2 ≤ HMD.rho a z := half_le_rho hc0 hc1 hz𝔻 hδD ha𝔻 hda htη
+  refine (green_le_div ha𝔻 hz𝔻 hρ).trans ?_
+  rw [← ht, ← hδ, ← hD]
   have key : C₂ * δ * t / (36 * D ^ 2) / (4 * Real.pi) ≤ poissonInt (majorant E c η ε a) z := by
     refine le_poissonInt (circleIntegrable_majorant hε ha1) (fun ζ _ ↦ ?_) hz𝔻
       (Eventually.of_forall fun θ hθ ↦ ?_)
@@ -733,7 +811,7 @@ private theorem green_le_poissonInt_majorant {c η ε : ℝ} (hc0 : 0 < c) (hc1 
     have hζ : ‖ζ‖ = 1 := by simp [hζdef]
     rw [← hδ] at hθ
     have hdζ : (d z + η) / 2 ≤ d ζ + η := by
-      have h1 := hdist z ζ
+      have h1 := infDist_le_add_norm_sub E z ζ
       rw [norm_sub_rev] at h1
       simp only [hd] at h1 hδD hcD ⊢
       linarith
@@ -757,7 +835,7 @@ private theorem green_le_poissonInt_majorant {c η ε : ℝ} (hc0 : 0 < c) (hc1 
       have h9 := mul_le_of_le_one_left (norm_nonneg (ζ - z)) ha1.le
       linarith
     have h10 : 0 < ‖1 - conj a * ζ‖ := by
-      rw [norm_one_sub_conj_mul a hζ]
+      rw [norm_one_sub_conj_mul_of_norm_eq_one a hζ]
       have := norm_sub_norm_le ζ a
       linarith
     simp only [majorant, ← hC₂, ← ht]
@@ -815,13 +893,7 @@ theorem exists_sum_green_le {ε : ℝ} (hε : 0 < ε) (hε1 : ε ≤ 1) :
       mul_nonneg (by positivity) (sub_nonneg.2 ha1.le)
     linear_combination h1
   · -- the frontier
-    have hcont := continuous_boundary E c η hε
-    have hopen : IsOpen (petal E c η ε) :=
-      isOpen_lt hcont (continuous_const.sub continuous_norm)
-    rw [hopen.frontier_eq] at hz
-    have hzle : c * (infDist z E + η) ^ (1 + ε) ≤ 1 - ‖z‖ :=
-      closure_lt_subset_le hcont (continuous_const.sub continuous_norm) hz.1
-    have hzeq : 1 - ‖z‖ = c * (infDist z E + η) ^ (1 + ε) := le_antisymm (not_lt.1 hz.2) hzle
+    have hzeq := one_sub_norm_eq_of_mem_frontier_petal hε hz
     rcases S.eq_empty_or_nonempty with rfl | ⟨a₀, ha₀⟩
     · simp [poissonInt, Real.circleAverage_def]
     have hη1 : η ≤ 1 := (hηS a₀ ha₀).trans (by linarith [norm_nonneg a₀])
@@ -841,22 +913,11 @@ zeros. -/
 private theorem exists_eq_prod_sub_mul (hf : DifferentiableOn ℂ f 𝔻) (S : Finset ℂ)
     (hS : ∀ a ∈ S, a ∈ 𝔻 ∧ f a = 0) :
     ∃ g : ℂ → ℂ, DifferentiableOn ℂ g 𝔻 ∧ ∀ z ∈ 𝔻, f z = (∏ a ∈ S, (z - a)) * g z := by
-  induction S using Finset.induction with
-  | empty => exact ⟨f, hf, fun z _ ↦ by simp⟩
-  | insert a S haS ih =>
-    obtain ⟨g, hg, hfg⟩ := ih fun b hb ↦ hS b (Finset.mem_insert_of_mem hb)
-    obtain ⟨ha, hfa⟩ := hS a (Finset.mem_insert_self a S)
-    have hga : g a = 0 := by
-      have h1 := hfg a ha
-      rw [hfa, eq_comm, mul_eq_zero, Finset.prod_eq_zero_iff] at h1
-      refine h1.resolve_left fun ⟨b, hb, h⟩ ↦ haS ?_
-      rwa [sub_eq_zero.1 h]
-    refine ⟨dslope g a, (differentiableOn_dslope (isOpen_ball.mem_nhds ha)).2 hg, fun z hz ↦ ?_⟩
-    have h2 : (z - a) * dslope g a z = g z := by
-      have := sub_smul_dslope g a z
-      rwa [hga, sub_zero, smul_eq_mul] at this
-    rw [hfg z hz, Finset.prod_insert haS, ← h2]
-    ring
+  have han := hf.analyticOnNhd isOpen_ball
+  obtain ⟨g, hg, h⟩ := han.exists_eq_prod_pow_smul S (fun _ ↦ 1) fun a ha ↦ by
+    rw [Nat.cast_one, Order.one_le_iff_ne_zero]
+    exact analyticOrderAt_ne_zero.2 ⟨han a (hS a ha).1, (hS a ha).2⟩
+  exact ⟨g, hg.differentiableOn, fun z _ ↦ by simpa using h z⟩
 
 /-- After the zeros in `S` have been divided out and replaced by the factors `1 - ā z`, the
 logarithm of the modulus grows by the sum of the Green functions with poles in `S`. -/
@@ -904,6 +965,68 @@ private theorem log_norm_apply_zero_eq {g : ℂ → ℂ} {S : Finset ℂ}
   simp only [zero_sub, norm_neg, one_div, Real.log_inv, Finset.sum_neg_distrib]
   ring
 
+/-- The maximum principle for a holomorphic function with a harmonic majorant on the frontier of a
+set that contains the origin and whose closure is in the disk. -/
+private theorem log_norm_apply_zero_le {F : ℂ → ℂ} {h : ℂ → ℝ} {Ω : Set ℂ} {M : ℝ}
+    (hF : DifferentiableOn ℂ F 𝔻) (hF0 : F 0 ≠ 0) (hh : CircleIntegrable h 0 1)
+    (hΩ : closure Ω ⊆ 𝔻) (h0 : (0 : ℂ) ∈ Ω)
+    (hfront : ∀ z ∈ frontier Ω, F z ≠ 0 → Real.log ‖F z‖ ≤ M + poissonInt h z) :
+    Real.log ‖F 0‖ ≤ M + Real.circleAverage h 0 1 := by
+  obtain ⟨G, hG, hGre⟩ := exists_re_eq_poissonInt hh
+  have hnorm : ∀ z ∈ 𝔻, ‖F z * exp (-G z)‖ = ‖F z‖ * Real.exp (-poissonInt h z) := fun z hz ↦ by
+    simp only [norm_mul, norm_exp, neg_re, hGre z hz]
+  have hmax : ‖F 0 * exp (-G 0)‖ ≤ Real.exp M := by
+    refine Complex.norm_le_of_forall_mem_frontier_norm_le (f := fun z ↦ F z * exp (-G z))
+      (isBounded_ball.subset (subset_closure.trans hΩ))
+      ((hF.mul hG.neg.cexp).mono hΩ).diffContOnCl (fun z hz ↦ ?_) (subset_closure h0)
+    rw [hnorm z (hΩ (frontier_subset_closure hz))]
+    rcases eq_or_ne (F z) 0 with hFz | hFz
+    · rw [hFz, norm_zero, zero_mul]
+      positivity
+    rw [← Real.exp_log (norm_pos_iff.2 hFz), ← Real.exp_add, Real.exp_le_exp]
+    linarith [hfront z hz hFz]
+  rw [hnorm 0 (hΩ (subset_closure h0)), poissonInt_zero, ← Real.exp_log (norm_pos_iff.2 hF0),
+    ← Real.exp_add, Real.exp_le_exp] at hmax
+  linarith
+
+/-- On the frontier of `petal` the growth allowed in `B_τ` is controlled by the Poisson integral of
+`log d(ζ, E)`. -/
+private theorem mul_log_one_div_le_of_mem_frontier_petal (hτ : 0 < τ) {c η ε : ℝ} (hc : 0 < c)
+    (hη : 0 < η) (hε : 0 < ε) (hne : E.Nonempty) (hE : (E : Set ℂ) ⊆ sphere 0 1) (hz𝔻 : z ∈ 𝔻)
+    (hz : z ∈ frontier (petal E c η ε)) :
+    τ * Real.log (1 / (1 - ‖z‖)) ≤ τ * Real.log (1 / c) +
+      -(τ * (1 + ε)) * poissonInt (fun ζ ↦ Real.log (infDist ζ E)) z := by
+  have hzeq := one_sub_norm_eq_of_mem_frontier_petal hε hz
+  have hD0 : 0 < infDist z E + η := add_pos_of_nonneg_of_pos infDist_nonneg hη
+  have hd0 : 0 < infDist z E := by
+    refine (E.finite_toSet.isClosed.notMem_iff_infDist_pos hne).1 fun hzE ↦ ?_
+    exact (mem_ball_zero_iff.1 hz𝔻).ne (mem_sphere_zero_iff_norm.1 (hE hzE))
+  have h2 : Real.log (1 / (1 - ‖z‖)) =
+      Real.log (1 / c) - (1 + ε) * Real.log (infDist z E + η) := by
+    rw [hzeq, one_div, one_div, Real.log_inv, Real.log_inv,
+      Real.log_mul hc.ne' (Real.rpow_pos_of_pos hD0 _).ne', Real.log_rpow hD0]
+    ring
+  have h3 : Real.log (infDist z E) ≤ Real.log (infDist z E + η) :=
+    Real.log_le_log hd0 (by linarith)
+  have h4 := poissonInt_log_infDist_le hE hne hz𝔻
+  have h7 := mul_le_mul_of_nonneg_left (h4.trans h3)
+    (mul_nonneg hτ.le (by linarith : 0 ≤ 1 + ε))
+  rw [h2]
+  linear_combination h7
+
+/-- Finitely many points of the disk stay away from the circle. -/
+private theorem exists_pos_forall_le_one_sub_norm {S : Finset ℂ} (hS𝔻 : ∀ a ∈ S, a ∈ 𝔻) :
+    ∃ η : ℝ, 0 < η ∧ η ≤ 1 ∧ ∀ a ∈ S, η ≤ 1 - ‖a‖ := by
+  set T : Finset ℝ := insert 1 (S.image fun a ↦ 1 - ‖a‖)
+  have hTne : T.Nonempty := Finset.insert_nonempty _ _
+  refine ⟨T.min' hTne, ?_, T.min'_le _ (Finset.mem_insert_self _ _),
+    fun a ha ↦ T.min'_le _ (Finset.mem_insert_of_mem (Finset.mem_image_of_mem _ ha))⟩
+  refine (Finset.lt_min'_iff _ _).2 fun x hx ↦ ?_
+  rcases Finset.mem_insert.1 hx with rfl | hx
+  · exact one_pos
+  obtain ⟨a, ha, rfl⟩ := Finset.mem_image.1 hx
+  exact sub_pos.2 (mem_ball_zero_iff.1 (hS𝔻 a ha))
+
 /-- The estimate behind Theorem 2.5: for `f ∈ B_τ` with `f(0) ≠ 0` and `τ' > τ`, the Blaschke sums
 of finite sets of zeros in the flower of `E` are at most `τ' κ̂(E) + C`. -/
 theorem exists_sum_log_le_entropy (hτ : 0 < τ) (hf : MemBergman τ f) (h0 : f 0 ≠ 0) {τ' : ℝ}
@@ -939,44 +1062,14 @@ theorem exists_sum_log_le_entropy (hτ : 0 < τ) (hf : MemBergman τ f) (h0 : f 
   refine ⟨K / (1 - ε), fun E hne hE S hS ↦ ?_⟩
   have hS𝔻 : ∀ a ∈ S, a ∈ 𝔻 := fun a ha ↦ (hS a ha).1.1
   have hS0 : ∀ a ∈ S, a ≠ 0 := fun a ha h ↦ h0 (h ▸ (hS a ha).2)
-  obtain ⟨η, hη, hη1, hηS⟩ : ∃ η : ℝ, 0 < η ∧ η ≤ 1 ∧ ∀ a ∈ S, η ≤ 1 - ‖a‖ := by
-    set T : Finset ℝ := insert 1 (S.image fun a ↦ 1 - ‖a‖)
-    have hTne : T.Nonempty := Finset.insert_nonempty _ _
-    refine ⟨T.min' hTne, ?_, T.min'_le _ (Finset.mem_insert_self _ _),
-      fun a ha ↦ T.min'_le _ (Finset.mem_insert_of_mem (Finset.mem_image_of_mem _ ha))⟩
-    refine (Finset.lt_min'_iff _ _).2 fun x hx ↦ ?_
-    rcases Finset.mem_insert.1 hx with rfl | hx
-    · exact one_pos
-    obtain ⟨a, ha, rfl⟩ := Finset.mem_image.1 hx
-    exact sub_pos.2 (mem_ball_zero_iff.1 (hS𝔻 a ha))
+  obtain ⟨η, hη, hη1, hηS⟩ := exists_pos_forall_le_one_sub_norm hS𝔻
   obtain ⟨hSmem, v, hv, hvavg, hvf⟩ :=
     hgreen c ⟨hc, hcc₀⟩ E hne hE S (fun a ha ↦ (hS a ha).1) η hη hηS
-  have hcont := continuous_boundary E c η hε
-  have hopen : IsOpen (petal E c η ε) := isOpen_lt hcont (continuous_const.sub continuous_norm)
   have hr : 0 < c * η ^ (1 + ε) := mul_pos hc (Real.rpow_pos_of_pos hη _)
-  have hΩsub : petal E c η ε ⊆ closedBall 0 (1 - c * η ^ (1 + ε)) := fun z hz ↦ by
-    have h1 : c * η ^ (1 + ε) ≤ c * (infDist z E + η) ^ (1 + ε) :=
-      mul_le_mul_of_nonneg_left (Real.rpow_le_rpow hη.le
-        (le_add_of_nonneg_left infDist_nonneg) (by linarith)) hc.le
-    have h2 : c * (infDist z E + η) ^ (1 + ε) < 1 - ‖z‖ := hz
-    rw [mem_closedBall_zero_iff]
-    linarith
   have hclos : closure (petal E c η ε) ⊆ 𝔻 :=
-    (closure_minimal hΩsub isClosed_closedBall).trans (closedBall_subset_ball (by linarith))
-  have h0mem : (0 : ℂ) ∈ petal E c η ε := by
-    have hd0 : infDist (0 : ℂ) E ≤ 1 := by
-      obtain ⟨e, he⟩ := hne
-      refine (infDist_le_dist_of_mem (Finset.mem_coe.2 he)).trans_eq ?_
-      rw [dist_zero_left, mem_sphere_zero_iff_norm.1 (hE he)]
-    change c * (infDist (0 : ℂ) E + η) ^ (1 + ε) < 1 - ‖(0 : ℂ)‖
-    have h1 : (infDist (0 : ℂ) E + η) ^ (1 + ε) ≤ 2 ^ (2 : ℝ) :=
-      (Real.rpow_le_rpow (add_nonneg infDist_nonneg hη.le) (by linarith) (by linarith)).trans
-        (Real.rpow_le_rpow_of_exponent_le one_le_two (by linarith))
-    rw [Real.rpow_two] at h1
-    have h2 := mul_le_mul hc8 h1
-      (Real.rpow_nonneg (add_nonneg infDist_nonneg hη.le) _) (by norm_num : (0 : ℝ) ≤ 1 / 8)
-    rw [norm_zero]
-    linarith
+    (closure_minimal (petal_subset_closedBall hc.le hη.le hε) isClosed_closedBall).trans
+      (closedBall_subset_ball (by linarith))
+  have h0mem : (0 : ℂ) ∈ petal E c η ε := zero_mem_petal hc8 hη hη1 hε hε1 hne hE
   -- the function without the zeros
   obtain ⟨g, hg, hfg⟩ := exists_eq_prod_sub_mul hf.differentiableOn S
     fun a ha ↦ ⟨hS𝔻 a ha, (hS a ha).2⟩
@@ -988,7 +1081,6 @@ theorem exists_sum_log_le_entropy (hτ : 0 < τ) (hf : MemBergman τ f) (h0 : f 
     have h1 : F 0 = g 0 := by simp [hF]
     rw [h1]
     exact log_norm_apply_zero_eq hfg h0 hS0
-  have h𝔻0 : (0 : ℂ) ∈ 𝔻 := mem_ball_self one_pos
   -- the majorant
   have hlogd := circleIntegrable_log_infDist E
   set h : ℂ → ℝ := fun ζ ↦ u ζ + v ζ + (-(τ * (1 + ε))) * Real.log (infDist ζ E) with hh
@@ -998,79 +1090,19 @@ theorem exists_sum_log_le_entropy (hτ : 0 < τ) (hf : MemBergman τ f) (h0 : f 
     simpa only [CircleIntegrable] using IntervalIntegrable.add hu hv
   have hhint : CircleIntegrable h 0 1 := by
     simpa only [CircleIntegrable, hh] using IntervalIntegrable.add huv hlogd'
-  have hPh : ∀ z ∈ 𝔻, poissonInt h z = poissonInt u z + poissonInt v z +
-      (-(τ * (1 + ε))) * poissonInt (fun ζ ↦ Real.log (infDist ζ E)) z := by
-    intro z hz
-    have h1 := circleIntegrable_poissonKernel_mul hu hz
-    have h2 := circleIntegrable_poissonKernel_mul hv hz
-    have h4 := circleIntegrable_poissonKernel_mul hlogd' hz
-    have h12 : CircleIntegrable
-        (fun ζ ↦ poissonKernel 0 z ζ * u ζ + poissonKernel 0 z ζ * v ζ) 0 1 := by
-      simpa only [CircleIntegrable] using IntervalIntegrable.add h1 h2
-    have e1 : (fun ζ ↦ poissonKernel 0 z ζ * h ζ) = fun ζ ↦
-        (poissonKernel 0 z ζ * u ζ + poissonKernel 0 z ζ * v ζ) +
-          poissonKernel 0 z ζ * ((-(τ * (1 + ε))) * Real.log (infDist ζ E)) := by
-      ext ζ
-      simp only [hh]
-      ring
-    have e2 : (fun ζ ↦ poissonKernel 0 z ζ * ((-(τ * (1 + ε))) * Real.log (infDist ζ E))) =
-        fun ζ ↦ (-(τ * (1 + ε))) • (poissonKernel 0 z ζ * Real.log (infDist ζ E)) := by
-      ext ζ
-      rw [smul_eq_mul]
-      ring
-    rw [poissonInt, e1, Real.circleAverage_fun_add h12 h4, Real.circleAverage_fun_add h1 h2, e2,
-      Real.circleAverage_fun_smul, smul_eq_mul]
-    rfl
   -- the maximum principle
-  obtain ⟨G, hG, hGre⟩ := exists_re_eq_poissonInt hhint
-  set H : ℂ → ℂ := fun z ↦ F z * exp (-G z) with hH
-  have hHd : DifferentiableOn ℂ H 𝔻 := hFd.mul hG.neg.cexp
-  have hHnorm : ∀ z ∈ 𝔻, ‖H z‖ = ‖F z‖ * Real.exp (-poissonInt h z) := fun z hz ↦ by
-    simp only [hH, norm_mul, norm_exp, neg_re, hGre z hz]
-  have hfront : ∀ z ∈ frontier (petal E c η ε), ‖H z‖ ≤ Real.exp (τ * Real.log (1 / c)) := by
-    intro z hz
+  have hmain : Real.log ‖F 0‖ ≤ τ * Real.log (1 / c) + Real.circleAverage h 0 1 := by
+    refine log_norm_apply_zero_le hFd hF0.1 hhint hclos h0mem fun z hz hFz ↦ ?_
     have hz𝔻 : z ∈ 𝔻 := hclos (frontier_subset_closure hz)
-    rw [hHnorm z hz𝔻]
-    rcases eq_or_ne (F z) 0 with hFz | hFz
-    · rw [hFz, norm_zero, zero_mul]
-      positivity
-    have hzmem : z ∉ petal E c η ε := (hopen.frontier_eq ▸ hz).2
-    have hzS : z ∉ S := fun hzS ↦ hzmem (hSmem z hzS)
+    have hzS : z ∉ S := fun hzS ↦
+      ((isOpen_petal E c η hε).frontier_eq ▸ hz).2 (hSmem z hzS)
     obtain ⟨hfz, hlog⟩ := log_norm_mul_prod_eq hfg hz𝔻 hzS hFz
-    have hzle : c * (infDist z E + η) ^ (1 + ε) ≤ 1 - ‖z‖ :=
-      closure_lt_subset_le hcont (continuous_const.sub continuous_norm)
-        (frontier_subset_closure hz)
-    have hzeq : 1 - ‖z‖ = c * (infDist z E + η) ^ (1 + ε) := le_antisymm (not_lt.1 hzmem) hzle
-    have hD0 : 0 < infDist z E + η := add_pos_of_nonneg_of_pos infDist_nonneg hη
-    have hd0 : 0 < infDist z E := by
-      refine (E.finite_toSet.isClosed.notMem_iff_infDist_pos hne).1 fun hzE ↦ ?_
-      exact (mem_ball_zero_iff.1 hz𝔻).ne (mem_sphere_zero_iff_norm.1 (hE hzE))
     have h1 := hgrowth z hz𝔻 hfz
-    have h2 : Real.log (1 / (1 - ‖z‖)) =
-        Real.log (1 / c) - (1 + ε) * Real.log (infDist z E + η) := by
-      rw [hzeq, one_div, one_div, Real.log_inv, Real.log_inv,
-        Real.log_mul hc.ne' (Real.rpow_pos_of_pos hD0 _).ne', Real.log_rpow hD0]
-      ring
-    have h3 : Real.log (infDist z E) ≤ Real.log (infDist z E + η) :=
-      Real.log_le_log hd0 (by linarith)
-    have h4 := poissonInt_log_infDist_le hE hne hz𝔻
-    have h5 := hvf z hz
-    have h6 : Real.log ‖F z‖ ≤ τ * Real.log (1 / c) + poissonInt h z := by
-      have h7 := mul_le_mul_of_nonneg_left (h4.trans h3)
-        (mul_nonneg hτ.le (by linarith : 0 ≤ 1 + ε))
-      rw [h2] at h1
-      rw [hPh z hz𝔻, hlog]
-      linear_combination h1 + h5 + h7
-    rw [← Real.exp_log (norm_pos_iff.2 hFz), ← Real.exp_add, Real.exp_le_exp]
+    have h2 := mul_log_one_div_le_of_mem_frontier_petal hτ hc hη hε hne hE hz𝔻 hz
+    have h3 := hvf z hz
+    rw [hh, poissonInt_add huv hlogd' hz𝔻, poissonInt_add hu hv hz𝔻, poissonInt_const_mul, hlog]
     linarith
-  have hmax : ‖H 0‖ ≤ Real.exp (τ * Real.log (1 / c)) :=
-    Complex.norm_le_of_forall_mem_frontier_norm_le
-      (isBounded_closedBall.subset hΩsub) (hHd.mono hclos).diffContOnCl hfront
-      (subset_closure h0mem)
-  have hmain : Real.log ‖f 0‖ + L - Real.circleAverage h 0 1 ≤ τ * Real.log (1 / c) := by
-    rw [hHnorm 0 h𝔻0, poissonInt_zero, ← Real.exp_log (norm_pos_iff.2 hF0.1),
-      ← Real.exp_add, Real.exp_le_exp, hF0.2] at hmax
-    linarith
+  rw [hF0.2] at hmain
   have havg : Real.circleAverage h 0 1 = Real.circleAverage u 0 1 + Real.circleAverage v 0 1 +
       τ * (1 + ε) * -Real.circleAverage (fun ζ ↦ Real.log (infDist ζ E)) 0 1 := by
     have e1 : (fun ζ : ℂ ↦ (-(τ * (1 + ε))) * Real.log (infDist ζ E)) =
@@ -1196,7 +1228,6 @@ theorem korenblumDensity_le_of_memBergman (hτ : 0 < τ) (hf : MemBergman τ f)
       exact Real.log_nonpos (norm_nonneg _) (mem_ball_zero_iff.1 (h𝔻 a)).le
     rw [← ENNReal.ofReal_sum_of_nonneg hnn]
     refine ENNReal.ofReal_le_ofReal (le_trans ?_ (le_max_left _ _))
-    classical
     set S := (s.image Subtype.val).filter (· ≠ 0) with hS
     have h1 : ∑ a ∈ s, Real.log (1 / ‖(a : ℂ)‖) = ∑ a ∈ S, Real.log (1 / ‖a‖) := by
       rw [hS, Finset.sum_filter_of_ne, Finset.sum_image Subtype.val_injective.injOn]

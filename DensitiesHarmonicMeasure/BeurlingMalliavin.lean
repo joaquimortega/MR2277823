@@ -13,6 +13,12 @@ public import DensitiesHarmonicMeasure.PaleyWiener
 
 The elementary properties of the density of Section 2.1, with the size `∑ (b_k - a_k)²/(1 + a_k)²`,
 and the reason why the printed size `∑ (b_k - a_k)²/a_k²` cannot be used.
+
+## Implementation notes
+
+Theorem 2.1 of the paper (Beurling–Malliavin) is quoted there and is not formalized; only the
+properties of the density are. For the lattice `ℤ / D` and `A > D` the components of `S_A` are
+computed explicitly (`connectedComponentIn_eq_cell`).
 -/
 
 @[expose] public noncomputable section
@@ -87,11 +93,7 @@ theorem classicalDensity_le_bmDensity (hΛ : ∀ r : ℝ, (Λ ∩ Icc (-r) r).Fi
     refine ((hΛ r).image fun x ↦ -x).subset ?_
     rintro _ ⟨⟨y, hy, rfl⟩, h1, h2⟩
     exact ⟨y, ⟨hy.1, by linarith, by linarith⟩, rfl⟩
-  have h1 : Tendsto (fun r : ℝ ↦ ENNReal.ofReal (a + 2⁻¹ * r⁻¹)) atTop
-      (𝓝 (ENNReal.ofReal a)) := by
-    refine ENNReal.tendsto_ofReal ?_
-    simpa using ((tendsto_inv_atTop_zero (𝕜 := ℝ)).const_mul 2⁻¹).const_add a
-  rw [classicalDensity, ← h1.limsup_eq]
+  rw [classicalDensity, ← (tendsto_ofReal_add_mul_inv a 2⁻¹).limsup_eq]
   refine limsup_le_limsup ?_
   filter_upwards [eventually_gt_atTop 0, eventually_ncard_le_of_lt hPfin hc.1,
     eventually_ncard_le_of_lt hNfin hc.2] with r hr hp hn
@@ -191,148 +193,174 @@ theorem bmDensity_eq_zero_of_finite (hΛ : Λ.Finite) : bmDensity Λ = 0 := by
   rw [bmDensity, bmDensityPos_eq_zero_of_finite (hΛ.inter_of_left _),
     bmDensityPos_eq_zero_of_finite ((hΛ.inter_of_left _).image _), max_self]
 
+/-- The positive part `{1 / D, 2 / D, …}` of the lattice `ℤ / D`. -/
+private def posLattice (D : ℝ) : Set ℝ := range fun k : ℕ ↦ ((k : ℝ) + 1) / D
+
+/-- The components of `bmSet A (posLattice D)` for `A > D`: intervals of length `1 / A` that end at
+the points of the lattice. -/
+private def cell (D A : ℝ) (k : ℕ) : Set ℝ := Ioo (((k : ℝ) + 1) / D - A⁻¹) (((k : ℝ) + 1) / D)
+
+/-- The cell that ends at `(k + 1) / D` does not reach the point `k / D`. -/
+private theorem div_lt_cell_left {A : ℝ} (hD : 0 < D) (hDA : D < A) (k : ℕ) :
+    (k : ℝ) / D < ((k : ℝ) + 1) / D - A⁻¹ := by
+  have := inv_strictAnti₀ hD hDA
+  rw [add_div, one_div]
+  linarith
+
+/-- The cells are contained in `bmSet A (posLattice D)`. -/
+private theorem cell_subset_bmSet {A : ℝ} (hD : 0 < D) (hDA : D < A) (k : ℕ) :
+    cell D A k ⊆ bmSet A (posLattice D) := by
+  have hA : 0 < A := hD.trans hDA
+  intro t ht
+  have ht0 : 0 < t := lt_of_le_of_lt (by positivity) ((div_lt_cell_left hD hDA k).trans ht.1)
+  refine ⟨ht0, ((k : ℝ) + 1) / D, ht.2, ?_⟩
+  have h1 : (1 : ℕ∞) ≤ (posLattice D ∩ Ioc t (((k : ℝ) + 1) / D)).encard :=
+    one_le_encard_iff_nonempty.2 ⟨_, ⟨k, rfl⟩, ht.2, le_rfl⟩
+  refine lt_of_lt_of_le ?_ (ENat.toENNReal_le.2 h1)
+  rw [ENat.toENNReal_one, ENNReal.ofReal_lt_one]
+  have h2 : ((k : ℝ) + 1) / D - t < A⁻¹ := by linarith [ht.1]
+  have h3 := mul_lt_mul_of_pos_left h2 hA
+  rwa [mul_inv_cancel₀ hA.ne'] at h3
+
+/-- A point `t` of `bmSet A (posLattice D)` is in the cell with index `⌊D t⌋`. -/
+private theorem mem_cell_of_mem_bmSet {A t : ℝ} (hD : 0 < D) (hDA : D < A)
+    (ht : t ∈ bmSet A (posLattice D)) : t ∈ cell D A ⌊D * t⌋₊ := by
+  have hA : 0 < A := hD.trans hDA
+  obtain ⟨ht0, s, hts, hlt⟩ := ht
+  have hs0 : 0 < s := ht0.trans hts
+  set k := ⌊D * t⌋₊
+  set m := ⌊D * s⌋₊
+  have hsub : posLattice D ∩ Ioc t s ⊆
+      (fun i : ℕ ↦ ((i : ℝ) + 1) / D) '' (Finset.Ico k m : Set ℕ) := by
+    rintro _ ⟨⟨i, rfl⟩, h1, h2⟩
+    refine ⟨i, ?_, rfl⟩
+    rw [lt_div_iff₀' hD] at h1
+    rw [div_le_iff₀' hD] at h2
+    rw [Finset.coe_Ico, mem_Ico]
+    constructor
+    · have : k < i + 1 := (Nat.floor_lt (by positivity)).2 (by exact_mod_cast h1)
+      lia
+    · have : i + 1 ≤ m := Nat.le_floor (by exact_mod_cast h2)
+      lia
+  have hcard : (posLattice D ∩ Ioc t s).encard ≤ ((m - k : ℕ) : ℕ∞) := by
+    refine (encard_le_encard hsub).trans ((encard_image_le _ _).trans_eq ?_)
+    rw [encard_coe_eq_coe_finsetCard, Nat.card_Ico]
+  have h1 := hlt.trans_le (ENat.toENNReal_le.2 hcard)
+  rw [ENat.toENNReal_coe, ← ENNReal.ofReal_natCast,
+    ENNReal.ofReal_lt_ofReal_iff_of_nonneg (mul_nonneg hA.le (sub_pos.2 hts).le)] at h1
+  have hkm : k ≤ m := Nat.floor_le_floor (mul_le_mul_of_nonneg_left hts.le hD.le)
+  rw [Nat.cast_sub hkm] at h1
+  have htk : t < ((k : ℝ) + 1) / D := by
+    rw [lt_div_iff₀' hD]; exact Nat.lt_floor_add_one _
+  refine ⟨?_, htk⟩
+  have hms : (m : ℝ) / D ≤ s := by
+    rw [div_le_iff₀' hD]; exact Nat.floor_le (mul_nonneg hD.le hs0.le)
+  have hkm1 : (k : ℝ) + 1 ≤ m := by
+    have h2 : (k : ℝ) < m := by
+      have := mul_pos hA (sub_pos.2 hts)
+      linarith
+    exact_mod_cast h2
+  have h3 : (m : ℝ) - k - 1 ≤ A * ((m : ℝ) / D - ((k : ℝ) + 1) / D) := by
+    have e : A * ((m : ℝ) / D - ((k : ℝ) + 1) / D) = A / D * ((m : ℝ) - k - 1) := by ring
+    rw [e]
+    exact le_mul_of_one_le_left (by linarith) ((one_le_div hD).2 hDA.le)
+  have h4 : A * (((k : ℝ) + 1) / D - t) < 1 := by
+    have h5 := mul_le_mul_of_nonneg_left hms hA.le
+    linarith
+  have h6 : ((k : ℝ) + 1) / D - t < A⁻¹ := by
+    rw [inv_eq_one_div, lt_div_iff₀' hA]; exact h4
+  linarith
+
+/-- The components of `bmSet A (posLattice D)` are cells. -/
+private theorem connectedComponentIn_eq_cell {A t : ℝ} (hD : 0 < D) (hDA : D < A)
+    (ht : t ∈ bmSet A (posLattice D)) :
+    connectedComponentIn (bmSet A (posLattice D)) t = cell D A ⌊D * t⌋₊ := by
+  set k := ⌊D * t⌋₊ with hk
+  have htk := mem_cell_of_mem_bmSet hD hDA ht
+  rw [← hk] at htk
+  refine Subset.antisymm (fun u hu ↦ ?_)
+    (isPreconnected_Ioo.subset_connectedComponentIn htk (cell_subset_bmSet hD hDA k))
+  have huS := connectedComponentIn_subset _ _ hu
+  have hu' := mem_cell_of_mem_bmSet hD hDA huS
+  set j := ⌊D * u⌋₊ with hj
+  have hord : (connectedComponentIn (bmSet A (posLattice D)) t).OrdConnected :=
+    isPreconnected_connectedComponentIn.ordConnected
+  have htI := mem_connectedComponentIn ht
+  -- a lattice point between `t` and `u` would belong to `S_A`
+  have hno : ∀ i l : ℕ, i < l → ∀ v ∈ cell D A i, ∀ w ∈ cell D A l,
+      Icc v w ⊆ connectedComponentIn (bmSet A (posLattice D)) t → False := by
+    intro i l hil v hv w hw hI
+    have h1 : ((i : ℝ) + 1) / D ≤ (l : ℝ) / D := by
+      refine div_le_div_of_nonneg_right ?_ hD.le
+      exact_mod_cast hil
+    have h2 : ((i : ℝ) + 1) / D ∈ bmSet A (posLattice D) :=
+      connectedComponentIn_subset _ _
+        (hI ⟨hv.2.le, h1.trans ((div_lt_cell_left hD hDA l).trans hw.1).le⟩)
+    have h3 := mem_cell_of_mem_bmSet hD hDA h2
+    rw [mul_div_cancel₀ _ hD.ne', ← Nat.cast_add_one, Nat.floor_natCast] at h3
+    have h4 := h3.1
+    have h5 := div_lt_cell_left hD hDA (i + 1)
+    linarith
+  rcases lt_trichotomy j k with h | h | h
+  · exact (hno j k h u hu' t htk (hord.out hu htI)).elim
+  · rwa [h] at hu'
+  · exact (hno k j h t htk u hu' (hord.out htI hu)).elim
+
+/-- The contribution of a cell to the size of `bmSet A (posLattice D)`. -/
+private theorem sq_ediam_cell_div_le {A : ℝ} (hD : 0 < D) (hDA : D < A) (k : ℕ) :
+    (ediam (cell D A k) / ENNReal.ofReal (1 + sInf (cell D A k))) ^ 2
+      ≤ ENNReal.ofReal ((A⁻¹ / min 1 D⁻¹) ^ 2 * (1 / ((k + 1 : ℕ) : ℝ) ^ 2)) := by
+  have hA : 0 < A := hD.trans hDA
+  set c₀ : ℝ := min 1 D⁻¹
+  have hc₀0 : 0 < c₀ := lt_min one_pos (inv_pos.2 hD)
+  have hlen : ((k : ℝ) + 1) / D - A⁻¹ < ((k : ℝ) + 1) / D := by
+    have := inv_pos.2 hA
+    linarith
+  have h1 : c₀ * ((k : ℝ) + 1) ≤ 1 + (((k : ℝ) + 1) / D - A⁻¹) := by
+    have h2 : c₀ ≤ 1 := min_le_left _ _
+    have h3 : c₀ * k ≤ (k : ℝ) / D := by
+      rw [div_eq_inv_mul]
+      exact mul_le_mul_of_nonneg_right (min_le_right _ _) (Nat.cast_nonneg k)
+    linarith [div_lt_cell_left hD hDA k]
+  have h4 : 0 < c₀ * ((k : ℝ) + 1) := by positivity
+  simp only [cell, Real.ediam_Ioo, csInf_Ioo hlen, sub_sub_cancel]
+  rw [← ENNReal.ofReal_div_of_pos (h4.trans_le h1), ← ENNReal.ofReal_pow
+    (div_nonneg (inv_nonneg.2 hA.le) (h4.trans_le h1).le)]
+  refine ENNReal.ofReal_le_ofReal ?_
+  have e : (A⁻¹ / c₀) ^ 2 * (1 / ((k + 1 : ℕ) : ℝ) ^ 2) = (A⁻¹ / (c₀ * ((k : ℝ) + 1))) ^ 2 := by
+    rw [Nat.cast_add_one, div_pow, div_pow, mul_pow]; field_simp
+  rw [e]
+  exact pow_le_pow_left₀ (div_nonneg (inv_nonneg.2 hA.le) (h4.trans_le h1).le)
+    (div_le_div_of_nonneg_left (inv_nonneg.2 hA.le) h4 h1) 2
+
 /-- The density of the positive part of the lattice `ℤ / D` is at most `D`. -/
 private theorem bmDensityPos_lattice_le (hD : 0 < D) :
-    bmDensityPos (range fun k : ℕ ↦ ((k : ℝ) + 1) / D) ≤ ENNReal.ofReal D := by
-  set P := range fun k : ℕ ↦ ((k : ℝ) + 1) / D
+    bmDensityPos (posLattice D) ≤ ENNReal.ofReal D := by
   refine le_of_forall_gt_imp_ge_of_dense fun c hc ↦ ?_
   rcases eq_or_ne c ∞ with rfl | hc'
   · exact le_top
   set A := c.toReal with hAc
   have hDA : D < A := (ENNReal.ofReal_lt_iff_lt_toReal hD.le hc').1 hc
-  have hA : 0 < A := hD.trans hDA
-  have hAD : A⁻¹ < D⁻¹ := inv_strictAnti₀ hD hDA
-  set cell : ℕ → Set ℝ := fun k ↦ Ioo (((k : ℝ) + 1) / D - A⁻¹) (((k : ℝ) + 1) / D) with hcell
-  have hleft : ∀ k : ℕ, (k : ℝ) / D < ((k : ℝ) + 1) / D - A⁻¹ := fun k ↦ by
-    rw [add_div, one_div]; linarith
-  have hcellS : ∀ k, cell k ⊆ bmSet A P := by
-    intro k t ht
-    have ht0 : 0 < t := lt_of_le_of_lt (by positivity) ((hleft k).trans ht.1)
-    refine ⟨ht0, ((k : ℝ) + 1) / D, ht.2, ?_⟩
-    have h1 : (1 : ℕ∞) ≤ (P ∩ Ioc t (((k : ℝ) + 1) / D)).encard :=
-      one_le_encard_iff_nonempty.2 ⟨_, ⟨k, rfl⟩, ht.2, le_rfl⟩
-    refine lt_of_lt_of_le ?_ (ENat.toENNReal_le.2 h1)
-    rw [ENat.toENNReal_one, ENNReal.ofReal_lt_one]
-    have h2 : ((k : ℝ) + 1) / D - t < A⁻¹ := by linarith [ht.1]
-    have h3 := mul_lt_mul_of_pos_left h2 hA
-    rwa [mul_inv_cancel₀ hA.ne'] at h3
-  have hScell : ∀ t ∈ bmSet A P, t ∈ cell ⌊D * t⌋₊ := by
-    rintro t ⟨ht0, s, hts, hlt⟩
-    have hs0 : 0 < s := ht0.trans hts
-    set k := ⌊D * t⌋₊
-    set m := ⌊D * s⌋₊
-    have hsub : P ∩ Ioc t s ⊆ (fun i : ℕ ↦ ((i : ℝ) + 1) / D) '' (Finset.Ico k m : Set ℕ) := by
-      rintro _ ⟨⟨i, rfl⟩, h1, h2⟩
-      refine ⟨i, ?_, rfl⟩
-      rw [lt_div_iff₀' hD] at h1
-      rw [div_le_iff₀' hD] at h2
-      rw [Finset.coe_Ico, mem_Ico]
-      constructor
-      · have : k < i + 1 := (Nat.floor_lt (by positivity)).2 (by exact_mod_cast h1)
-        lia
-      · have : i + 1 ≤ m := Nat.le_floor (by exact_mod_cast h2)
-        lia
-    have hcard : (P ∩ Ioc t s).encard ≤ ((m - k : ℕ) : ℕ∞) := by
-      refine (encard_le_encard hsub).trans ((encard_image_le _ _).trans_eq ?_)
-      rw [encard_coe_eq_coe_finsetCard, Nat.card_Ico]
-    have h1 := hlt.trans_le (ENat.toENNReal_le.2 hcard)
-    rw [ENat.toENNReal_coe, ← ENNReal.ofReal_natCast,
-      ENNReal.ofReal_lt_ofReal_iff_of_nonneg (mul_nonneg hA.le (sub_pos.2 hts).le)] at h1
-    have hkm : k ≤ m := Nat.floor_le_floor (mul_le_mul_of_nonneg_left hts.le hD.le)
-    rw [Nat.cast_sub hkm] at h1
-    have htk : t < ((k : ℝ) + 1) / D := by
-      rw [lt_div_iff₀' hD]; exact Nat.lt_floor_add_one _
-    refine ⟨?_, htk⟩
-    have hms : (m : ℝ) / D ≤ s := by
-      rw [div_le_iff₀' hD]; exact Nat.floor_le (mul_nonneg hD.le hs0.le)
-    have hkm1 : (k : ℝ) + 1 ≤ m := by
-      have h2 : (k : ℝ) < m := by
-        have := mul_pos hA (sub_pos.2 hts)
-        linarith
-      exact_mod_cast h2
-    have h3 : (m : ℝ) - k - 1 ≤ A * ((m : ℝ) / D - ((k : ℝ) + 1) / D) := by
-      have e : A * ((m : ℝ) / D - ((k : ℝ) + 1) / D) = A / D * ((m : ℝ) - k - 1) := by ring
-      rw [e]
-      exact le_mul_of_one_le_left (by linarith) ((one_le_div hD).2 hDA.le)
-    have h4 : A * (((k : ℝ) + 1) / D - t) < 1 := by
-      have h5 := mul_le_mul_of_nonneg_left hms hA.le
-      linarith
-    have h6 : ((k : ℝ) + 1) / D - t < A⁻¹ := by
-      rw [inv_eq_one_div, lt_div_iff₀' hA]; exact h4
-    linarith
-  have hcomp : ∀ I : {I : Set ℝ | ∃ t ∈ bmSet A P, I = connectedComponentIn (bmSet A P) t},
-      ∃ k : ℕ, (I : Set ℝ) = cell k := by
+  have hcomp : ∀ I : {I : Set ℝ | ∃ t ∈ bmSet A (posLattice D),
+      I = connectedComponentIn (bmSet A (posLattice D)) t}, ∃ k : ℕ, (I : Set ℝ) = cell D A k := by
     rintro ⟨I, t, ht, rfl⟩
-    set k := ⌊D * t⌋₊ with hk
-    have htk := hScell t ht
-    rw [← hk] at htk
-    refine ⟨k, Subset.antisymm (fun u hu ↦ ?_)
-      (isPreconnected_Ioo.subset_connectedComponentIn htk (hcellS k))⟩
-    have huS := connectedComponentIn_subset _ _ hu
-    have hu' := hScell u huS
-    set j := ⌊D * u⌋₊ with hj
-    have hord : (connectedComponentIn (bmSet A P) t).OrdConnected :=
-      isPreconnected_connectedComponentIn.ordConnected
-    have htI := mem_connectedComponentIn ht
-    -- a lattice point between `t` and `u` would belong to `S_A`
-    have hno : ∀ i l : ℕ, i < l → ∀ v ∈ cell i, ∀ w ∈ cell l,
-        Icc v w ⊆ connectedComponentIn (bmSet A P) t → False := by
-      intro i l hil v hv w hw hI
-      have h1 : ((i : ℝ) + 1) / D ≤ (l : ℝ) / D := by
-        refine div_le_div_of_nonneg_right ?_ hD.le
-        exact_mod_cast hil
-      have h2 : ((i : ℝ) + 1) / D ∈ bmSet A P :=
-        connectedComponentIn_subset _ _
-          (hI ⟨hv.2.le, h1.trans ((hleft l).trans hw.1).le⟩)
-      have h3 := hScell _ h2
-      rw [mul_div_cancel₀ _ hD.ne', ← Nat.cast_add_one, Nat.floor_natCast] at h3
-      have h4 := h3.1
-      have h5 := hleft (i + 1)
-      linarith
-    rcases lt_trichotomy j k with h | h | h
-    · exact (hno j k h u hu' t htk (hord.out hu htI)).elim
-    · rwa [h] at hu'
-    · exact (hno k j h t htk u hu' (hord.out htI hu)).elim
+    exact ⟨_, connectedComponentIn_eq_cell hD hDA ht⟩
   choose κ hκ using hcomp
   have hinj : Function.Injective κ := fun I J h ↦
-    Subtype.ext ((hκ I).trans ((congrArg cell h).trans (hκ J).symm))
-  set c₀ : ℝ := min 1 D⁻¹
-  have hc₀0 : 0 < c₀ := lt_min one_pos (inv_pos.2 hD)
-  have hterm : ∀ k : ℕ, (ediam (cell k) / ENNReal.ofReal (1 + sInf (cell k))) ^ 2
-      ≤ ENNReal.ofReal ((A⁻¹ / c₀) ^ 2 * (1 / ((k + 1 : ℕ) : ℝ) ^ 2)) := by
-    intro k
-    have hlen : ((k : ℝ) + 1) / D - A⁻¹ < ((k : ℝ) + 1) / D := by
-      have := inv_pos.2 hA
-      linarith
-    have h1 : c₀ * ((k : ℝ) + 1) ≤ 1 + (((k : ℝ) + 1) / D - A⁻¹) := by
-      have h2 : c₀ ≤ 1 := min_le_left _ _
-      have h3 : c₀ * k ≤ (k : ℝ) / D := by
-        rw [div_eq_inv_mul]
-        exact mul_le_mul_of_nonneg_right (min_le_right _ _) (Nat.cast_nonneg k)
-      linarith [hleft k]
-    have h4 : 0 < c₀ * ((k : ℝ) + 1) := by positivity
-    rw [hcell]
-    simp only [Real.ediam_Ioo, csInf_Ioo hlen, sub_sub_cancel]
-    rw [← ENNReal.ofReal_div_of_pos (h4.trans_le h1), ← ENNReal.ofReal_pow
-      (div_nonneg (inv_nonneg.2 hA.le) (h4.trans_le h1).le)]
-    refine ENNReal.ofReal_le_ofReal ?_
-    have e : (A⁻¹ / c₀) ^ 2 * (1 / ((k + 1 : ℕ) : ℝ) ^ 2) = (A⁻¹ / (c₀ * ((k : ℝ) + 1))) ^ 2 := by
-      rw [Nat.cast_add_one, div_pow, div_pow, mul_pow]; field_simp
-    rw [e]
-    exact pow_le_pow_left₀ (div_nonneg (inv_nonneg.2 hA.le) (h4.trans_le h1).le)
-      (div_le_div_of_nonneg_left (inv_nonneg.2 hA.le) h4 h1) 2
-  have hsize : bmSize (bmSet A P) < ∞ := by
-    have hsum : Summable fun k : ℕ ↦ (A⁻¹ / c₀) ^ 2 * (1 / ((k + 1 : ℕ) : ℝ) ^ 2) :=
+    Subtype.ext ((hκ I).trans ((congrArg (cell D A) h).trans (hκ J).symm))
+  have hsize : bmSize (bmSet A (posLattice D)) < ∞ := by
+    have hsum : Summable fun k : ℕ ↦
+        (A⁻¹ / min 1 D⁻¹) ^ 2 * (1 / ((k + 1 : ℕ) : ℝ) ^ 2) :=
       ((summable_nat_add_iff 1).2 (Real.summable_one_div_nat_pow.2 one_lt_two)).mul_left _
-    have h1 : bmSize (bmSet A P) ≤ ∑' k : ℕ,
-        (ediam (cell k) / ENNReal.ofReal (1 + sInf (cell k))) ^ 2 := by
+    have h1 : bmSize (bmSet A (posLattice D)) ≤ ∑' k : ℕ,
+        (ediam (cell D A k) / ENNReal.ofReal (1 + sInf (cell D A k))) ^ 2 := by
       refine le_of_eq_of_le (tsum_congr fun I ↦ by rw [← hκ I])
         (tsum_comp_le_tsum_of_injective hinj
-          fun k ↦ (ediam (cell k) / ENNReal.ofReal (1 + sInf (cell k))) ^ 2)
-    refine (h1.trans (tsum_le_tsum hterm)).trans_lt ?_
+          fun k ↦ (ediam (cell D A k) / ENNReal.ofReal (1 + sInf (cell D A k))) ^ 2)
+    refine (h1.trans (tsum_le_tsum (sq_ediam_cell_div_le hD hDA))).trans_lt ?_
     rw [← ENNReal.ofReal_tsum_of_nonneg (fun k ↦ by positivity) hsum]
     exact ENNReal.ofReal_lt_top
-  refine iInf_le_of_le A (iInf₂_le_of_le hA hsize ?_)
+  refine iInf_le_of_le A (iInf₂_le_of_le (hD.trans hDA) hsize ?_)
   rw [hAc, ENNReal.ofReal_toReal hc']
 
 /-- The lattice `ℤ / D` has density `D`. -/
@@ -347,7 +375,7 @@ theorem bmDensity_lattice (hD : 0 < D) :
     rw [div_le_iff₀' hD] at h2
     exact ⟨k, ⟨Int.ceil_le.2 h1, Int.le_floor.2 h2⟩, rfl⟩
   refine le_antisymm ?_ (le_trans ?_ (classicalDensity_le_bmDensity hfin))
-  · have hP : Λ ∩ Ioi 0 = range fun k : ℕ ↦ ((k : ℝ) + 1) / D := by
+  · have hP : Λ ∩ Ioi 0 = posLattice D := by
       ext x
       constructor
       · rintro ⟨⟨k, rfl⟩, hk⟩
@@ -369,11 +397,7 @@ theorem bmDensity_lattice (hD : 0 < D) :
         refine ⟨-((k : ℝ) / D), ⟨⟨-k, by push_cast; ring⟩, neg_neg_of_pos hk⟩, neg_neg _⟩
     rw [bmDensity, hN, max_self, hP]
     exact bmDensityPos_lattice_le hD
-  · have h1 : Tendsto (fun r : ℝ ↦ ENNReal.ofReal (D - 2⁻¹ * r⁻¹)) atTop
-        (𝓝 (ENNReal.ofReal D)) := by
-      refine ENNReal.tendsto_ofReal ?_
-      simpa using ((tendsto_inv_atTop_zero (𝕜 := ℝ)).const_mul 2⁻¹).const_sub D
-    rw [classicalDensity, ← h1.limsup_eq]
+  · rw [classicalDensity, ← (tendsto_ofReal_add_mul_inv D (-2⁻¹)).limsup_eq]
     refine limsup_le_limsup ?_
     filter_upwards [eventually_gt_atTop 0] with r hr
     have h2r : 0 < 2 * r := by linarith
@@ -390,7 +414,9 @@ theorem bmDensity_lattice (hD : 0 < D) :
       ← ENNReal.ofReal_div_of_pos h2r]
     refine ENNReal.ofReal_le_ofReal ?_
     rw [le_div_iff₀ h2r]
-    have e : (D - 2⁻¹ * r⁻¹) * (2 * r) = D * (2 * r) - 1 := by field_simp
+    have e : (D + -2⁻¹ * r⁻¹) * (2 * r) = D * (2 * r) - 1 := by
+      field_simp
+      ring
     linarith
 
 /-- With the denominators `a_k²` of the printed definition Theorem 2.1 fails: a sequence that is not

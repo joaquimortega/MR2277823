@@ -184,3 +184,8 @@ theorem not_isUniquenessPW_of_finite (hτ : 0 < τ) (hΛ : Λ.Finite) : ¬ IsUni
 * `isUniquenessPW_of_accPt`: `f` is analytic on `ℂ`, vanishes on `Λ` seen in `ℂ`, which accumulates at `x`: `AnalyticOnNhd.eq_of_frequently_eq`
   (`AccPt x (𝓟 Λ)` ⟹ `∃ᶠ y in 𝓝[≠] x, y ∈ Λ`, `accPt_iff_frequently`; map by the injective continuous `ofReal`).
 * `not_isUniquenessPW_of_finite`: the function `s` of `exists_sinc` belongs to `PW_τ`, is not zero, and vanishes at `k/τ`, `k ∈ ℤ\{0}`. Choose `G ⊂ {k/τ : k ≥ 1}` with `#G = #Λ` and `G ∩ Λ = ∅`. `∅ ∪ G` is not a uniqueness set, so neither is `∅ ∪ Λ` by `isUniquenessPW_union_iff`.
+
+## Implementation notes
+* The elementary facts on separated sets (finitely many points in bounded intervals, countability, disjoint intervals around the points, adding a point) are in `Separated.lean`; the mean value bound `enorm_sq_le_setLIntegral_ball` used by `exists_local_majorant` is in `Holomorphic.lean`.
+* `pwFun_evalVec` gives the function with density `evalVec τ x` explicitly: `2 sin(πτ(z - x))/(z - x)`. It is used for `exists_sinc` and again in M06; `norm_inner_smul_evalVec` relates the coefficients in the lattice basis to values, in M06 and M08.
+* `isUniquenessPW_union_iff` moves the zeros one at a time, by induction, after removing the common points. The uniqueness set with an accumulation point uses Tau Ceti's `DifferentiableOn.eqOn_of_frequently_ofReal_eq`.

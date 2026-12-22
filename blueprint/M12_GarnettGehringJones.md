@@ -1,6 +1,6 @@
 # M12 — Theorem 3.1 (`GarnettGehringJones.lean`)
 
-**Paper**: Theorem 3.1, p. 74 (quoted from Garnett, Gehring and Jones). **Depends on**: `HMD` (`Disc`, `HarmonicMeasure`, `Champagne`), `CI` (`Duality`: Carleson's theorem in the half-plane), Tau Ceti `PDE.Harnack.Planar`. **Used by**: M13.
+**Paper**: Theorem 3.1, p. 74 (quoted from Garnett, Gehring and Jones). **Depends on**: `HMD` (`Disc`, `HarmonicMeasure`, `Champagne`), `CI` (`Duality`: Carleson's theorem in the half-plane), Tau Ceti `PDE.Harnack.Planar`. **Used by**: no other module.
 
 `g(a, z) = green a z = log 1/ρ(a,z)`. The disks `D(a,c)` are closed (`HMD.pdisk`), so that the domains are open.
 
@@ -130,3 +130,7 @@ theorem theorem3_1 (hΛ : HMD.IsSeparatedSeq Λ) :
         (sphere (0 : ℂ) 1)
 ```
 (⟸) sections 4 and 1. (⟹) Let `K ≥ 0` be the bound of section 1, `δ` the separation. Choose `c ∈ (0, δ)` with `K/log(1/c) ≤ 1/2`. For `b ∈ Λ`: `b ∈ champagne (Λ\{b}) c`, and `HMD.one_sub_harmonicMeasure_champagne_le`: `1 - ω ≤ ∑'_a g(a,b)/log(1/c) ≤ 1/2`. So `ε = 1/2`. (`∑'` in `[0,∞]` is the supremum of the finite sums.) ∎
+
+## Implementation notes
+* In section 4 the constants are normalized first (`δ ≤ 1/2`, `ε ≤ 1`, `c' = min(c, δε/(2+ε))`). The passage to finitely many points and smaller bubbles is `exists_outer_solution_ge`, the comparison in the champagne domain is `sum_green_le_mul_one_sub`.
+* In section 5 the harmonic measures are bounded below by `1/2`.

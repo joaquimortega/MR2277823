@@ -62,3 +62,7 @@ Choose a natural number `N ≥ 1` with `1/N ≤ τ`, and `x ∈ (0, 1)` with `1/
 Lean: start from the function `s` of `exists_sinc` (M01) for `PW_{1/N}`, which vanishes at `kN`, `k ≠ 0`, and move the zero `N` to `x` with `MemPW.exists_replace_zero`.
 *Printed density*: let `0 < A < 1/x`. For every `t ∈ (0, x)`, `#(Λ ∩ (t, x]) = 1 > A(x - t)`; so `(0, x) ⊆ S_A`, and the component of `S_A` that contains `(0, x)` has `sInf = 0` and `ediam ≥ x > 0`: its term is
 `(ediam/0)² = ∞`. Hence no `A < 1/x` is admissible and `bmDensityPosPrinted Λ ≥ ofReal(1/x) > ofReal M`.
+
+## Implementation notes
+* For the lattice and `A > D` the components of `S_A` are computed (`connectedComponentIn_eq_cell`): they are the cells `(k/D - 1/A, k/D)`. So the injectivity of the map from components to cells needs no separate argument.
+* As the text says, Theorem 2.1 is not formalized.

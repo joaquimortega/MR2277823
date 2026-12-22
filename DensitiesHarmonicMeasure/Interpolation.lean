@@ -29,47 +29,38 @@ namespace DHM
 
 variable {Λ : Set ℝ} {τ : ℝ}
 
-/-- A separated set is countable and has finitely many points in bounded intervals: the map
-`a ↦ ⌊a / δ⌋` is injective on it. -/
-private theorem injOn_floor_div (hΛ : IsSeparatedReal Λ) :
-    ∃ δ : ℝ, 0 < δ ∧ InjOn (fun a : ℝ ↦ ⌊a / δ⌋) Λ := by
-  obtain ⟨δ, hδ, hsep⟩ := hΛ
-  refine ⟨δ, hδ, fun a ha b hb hab ↦ ?_⟩
-  by_contra hne
-  have h1 := Int.abs_sub_lt_one_of_floor_eq_floor hab
-  rw [div_sub_div_same, abs_div, abs_of_pos hδ, div_lt_one hδ] at h1
-  exact absurd (hsep a ha b hb hne) (not_le.2 h1)
+/-- The weight `(1 + |y|)⁻²`. -/
+private def weight (y : ℝ) : ℝ := ((1 + |y|) ^ 2)⁻¹
 
-private theorem finite_inter_Ioo_of_separated (hΛ : IsSeparatedReal Λ) (x y : ℝ) :
-    (Λ ∩ Ioo x y).Finite := by
-  obtain ⟨δ, hδ, hinj⟩ := injOn_floor_div hΛ
-  refine Finite.of_finite_image ((finite_Icc ⌊x / δ⌋ ⌊y / δ⌋).subset ?_)
-    (hinj.mono inter_subset_left)
-  rintro _ ⟨a, ⟨-, h1, h2⟩, rfl⟩
-  exact ⟨Int.floor_le_floor (by gcongr), Int.floor_le_floor (by gcongr)⟩
+/-- The weight is nonnegative. -/
+private theorem weight_nonneg (y : ℝ) : 0 ≤ weight y := by
+  unfold weight
+  positivity
+
+/-- The weight is integrable. -/
+private theorem integrable_weight : Integrable weight := by
+  have h := integrable_one_add_norm (E := ℝ) (μ := volume) (r := 2) (by norm_num)
+  refine h.congr (.of_forall fun y ↦ ?_)
+  simp only [weight, Real.norm_eq_abs]
+  rw [Real.rpow_neg (by positivity), Real.rpow_two]
 
 /-- The weight `(1 + |x|)⁻²` summed over the translates by a separated set is bounded. -/
 private theorem exists_sum_weight_le (hΛ : IsSeparatedReal Λ) :
     ∃ B : ℝ, 0 ≤ B ∧ ∀ (x : ℝ) (S : Finset ℝ), ↑S ⊆ Λ →
-      ∑ b ∈ S, ((1 + |x - b|) ^ 2)⁻¹ ≤ B := by
+      ∑ b ∈ S, weight (x - b) ≤ B := by
   obtain ⟨δ₀, hδ₀, hsep⟩ := hΛ
   set δ := min δ₀ 1
   have hδ0 : 0 < δ := lt_min hδ₀ one_pos
   have hδ1 : δ ≤ 1 := min_le_right _ _
-  set w : ℝ → ℝ := fun y ↦ ((1 + |y|) ^ 2)⁻¹ with hw
-  have hwint : Integrable w := by
-    have h := integrable_one_add_norm (E := ℝ) (μ := volume) (r := 2) (by norm_num)
-    refine h.congr (.of_forall fun y ↦ ?_)
-    simp only [hw, Real.norm_eq_abs]
-    rw [Real.rpow_neg (by positivity), Real.rpow_two]
-  have hw0 : ∀ y, 0 ≤ w y := fun y ↦ by positivity
-  refine ⟨9 / (4 * δ) * ∫ y, w y, mul_nonneg (by positivity) (integral_nonneg hw0),
+  have hsepδ : ∀ a ∈ Λ, ∀ b ∈ Λ, a ≠ b → δ ≤ |a - b| := fun a ha b hb hab ↦
+    (min_le_left _ _).trans (hsep a ha b hb hab)
+  refine ⟨9 / (4 * δ) * ∫ y, weight y, mul_nonneg (by positivity) (integral_nonneg weight_nonneg),
     fun x S hS ↦ ?_⟩
   set J : ℝ → Set ℝ := fun b ↦ Ioo (b - δ / 2) (b + δ / 2) with hJ
-  have hwx : Integrable fun y ↦ w (x - y) := hwint.comp_sub_left x
-  have hb : ∀ b : ℝ, w (x - b) ≤ 9 / (4 * δ) * ∫ y in J b, w (x - y) := by
+  have hwx : Integrable fun y ↦ weight (x - y) := integrable_weight.comp_sub_left x
+  have hb : ∀ b : ℝ, weight (x - b) ≤ 9 / (4 * δ) * ∫ y in J b, weight (x - y) := by
     intro b
-    have h1 : ∀ y ∈ J b, 4 / 9 * w (x - b) ≤ w (x - y) := by
+    have h1 : ∀ y ∈ J b, 4 / 9 * weight (x - b) ≤ weight (x - y) := by
       intro y hy
       have h2 : |x - y| ≤ |x - b| + 1 / 2 := by
         refine (abs_sub_le x b y).trans ?_
@@ -79,7 +70,7 @@ private theorem exists_sum_weight_le (hΛ : IsSeparatedReal Λ) :
       have h3 : 1 + |x - y| ≤ 3 / 2 * (1 + |x - b|) := by linarith [abs_nonneg (x - b)]
       have h4 := inv_anti₀ (by positivity) (pow_le_pow_left₀ (by positivity) h3 2)
       refine le_of_eq_of_le ?_ h4
-      simp only [hw]
+      simp only [weight]
       rw [mul_pow, mul_inv]
       norm_num
     have h5 := setIntegral_ge_of_const_le_real (s := J b) (μ := volume) measurableSet_Ioo
@@ -90,32 +81,25 @@ private theorem exists_sum_weight_le (hΛ : IsSeparatedReal Λ) :
     rw [h6] at h5
     rw [div_mul_eq_mul_div, le_div_iff₀ (by positivity)]
     linarith
-  have hdisj : (S : Set ℝ).Pairwise (Function.onFun Disjoint J) := by
-    intro a ha b hb' hab
-    have h2 := hsep a (hS ha) b (hS hb') hab
-    rw [Function.onFun, Set.disjoint_left]
-    intro y hy hy'
-    have : |a - b| < δ := by
-      rw [abs_lt]
-      constructor <;> linarith [hy.1, hy.2, hy'.1, hy'.2]
-    linarith [min_le_left δ₀ 1]
-  calc ∑ b ∈ S, w (x - b) ≤ ∑ b ∈ S, 9 / (4 * δ) * ∫ y in J b, w (x - y) :=
+  have hdisj : (S : Set ℝ).PairwiseDisjoint J := by
+    simpa only [sub_zero] using (pairwiseDisjoint_Ioo_of_separated hsepδ 0).subset hS
+  calc ∑ b ∈ S, weight (x - b) ≤ ∑ b ∈ S, 9 / (4 * δ) * ∫ y in J b, weight (x - y) :=
         Finset.sum_le_sum fun b _ ↦ hb b
-    _ = 9 / (4 * δ) * ∫ y in ⋃ b ∈ S, J b, w (x - y) := by
+    _ = 9 / (4 * δ) * ∫ y in ⋃ b ∈ S, J b, weight (x - y) := by
       rw [← Finset.mul_sum, integral_biUnion_finset S (fun _ _ ↦ measurableSet_Ioo) hdisj
         fun _ _ ↦ hwx.integrableOn]
-    _ ≤ 9 / (4 * δ) * ∫ y, w y := by
+    _ ≤ 9 / (4 * δ) * ∫ y, weight y := by
       gcongr
-      refine (setIntegral_le_integral hwx (.of_forall fun y ↦ hw0 _)).trans_eq ?_
-      exact integral_sub_left_eq_self w volume x
+      refine (setIntegral_le_integral hwx (.of_forall fun y ↦ weight_nonneg _)).trans_eq ?_
+      exact integral_sub_left_eq_self weight volume x
 
-/-- The finite interpolation problems have solutions with uniformly controlled norms. -/
-private theorem exists_finite_interpolation (hΛ : IsSeparatedReal Λ)
+/-- The Lagrange functions of a finite part `S` of `Λ`, with a constant that does not depend on
+`S`. -/
+private theorem exists_lagrange_family (hΛ : IsSeparatedReal Λ)
     (h : bnUpperDensity Λ < ENNReal.ofReal τ) :
-    ∃ K : ℝ, 0 ≤ K ∧ ∀ (v : ℝ → ℂ) (S : Finset ℝ), ↑S ⊆ Λ → ∃ f : ℂ → ℂ, MemPW τ f ∧
-      (∀ a ∈ S, f a = v a) ∧
-      ∫⁻ x : ℝ, ‖f x‖ₑ ^ 2 ≤ ENNReal.ofReal (K * ∑ a ∈ S, ‖v a‖ ^ 2) := by
-  classical
+    ∃ C : ℝ, 0 < C ∧ ∀ S : Finset ℝ, ↑S ⊆ Λ → ∀ b ∈ S, ∃ g : ℂ → ℂ, Differentiable ℂ g ∧
+      g 0 = 1 ∧ (∀ a ∈ S, a ≠ b → g (a - b) = 0) ∧
+      ∀ z : ℂ, ‖g z‖ ≤ C * Real.exp (Real.pi * τ * |z.im|) / (1 + ‖z‖) ^ 2 := by
   obtain ⟨c, hcΛ, hcτ⟩ := exists_between h
   have hc : c ≠ ∞ := hcτ.ne_top
   set D := c.toReal with hD
@@ -124,69 +108,60 @@ private theorem exists_finite_interpolation (hΛ : IsSeparatedReal Λ)
   obtain ⟨L, δ, -, hδ, henum⟩ := exists_enumeration_of_bnUpperDensity_lt (D := D) hΛ
     (by rwa [hD, ENNReal.ofReal_toReal hc])
   obtain ⟨C, hC, hlag⟩ := exists_lagrange (L := L) hD0 hδ (sub_pos.2 hDτ)
-  obtain ⟨B, hB, hBS⟩ := exists_sum_weight_le hΛ
-  set w : ℝ → ℝ := fun y ↦ ((1 + |y|) ^ 2)⁻¹ with hw
-  have hwint : Integrable w := by
-    have h' := integrable_one_add_norm (E := ℝ) (μ := volume) (r := 2) (by norm_num)
-    refine h'.congr (.of_forall fun y ↦ ?_)
-    simp only [hw, Real.norm_eq_abs]
-    rw [Real.rpow_neg (by positivity), Real.rpow_two]
-  have hw0 : ∀ y, 0 ≤ w y := fun y ↦ by positivity
-  set I : ℝ := ∫ y, w y
-  have hI0 : 0 ≤ I := integral_nonneg hw0
-  refine ⟨C ^ 2 * B * I, mul_nonneg (by positivity) hI0, fun v S hS ↦ ?_⟩
-  have hγ : ∀ b : ℝ, ∃ γ : ℤ → ℝ, b ∈ Λ → γ 0 = 0 ∧ (∀ k, |γ k - k / D| ≤ L) ∧
-      (∀ k, k ≠ 0 → δ ≤ |γ k|) ∧ ∀ a ∈ Λ, a ≠ b → ∃ k, k ≠ 0 ∧ γ k = a - b := by
-    intro b
-    by_cases hb : b ∈ Λ
-    · obtain ⟨γ, hγ⟩ := henum b hb
-      exact ⟨γ, fun _ ↦ hγ⟩
-    · exact ⟨0, fun h' ↦ absurd h' hb⟩
-  choose γ hγ using hγ
-  have hidx : ∀ p : ℝ × ℝ, ∃ k : ℤ, p.1 ∈ Λ → p.2 ∈ Λ → p.2 ≠ p.1 →
-      k ≠ 0 ∧ γ p.1 k = p.2 - p.1 := by
-    intro p
-    by_cases hp : p.1 ∈ Λ ∧ p.2 ∈ Λ ∧ p.2 ≠ p.1
-    · obtain ⟨k, hk⟩ := (hγ p.1 hp.1).2.2.2 p.2 hp.2.1 hp.2.2
-      exact ⟨k, fun _ _ _ ↦ hk⟩
-    · exact ⟨0, fun h1 h2 h3 ↦ absurd ⟨h1, h2, h3⟩ hp⟩
+  refine ⟨C, hC, fun S hS b hb ↦ ?_⟩
+  obtain ⟨γ, hγ0, hγL, hγδ, hγΛ⟩ := henum b (hS hb)
+  have hidx : ∀ a : ℝ, ∃ k : ℤ, a ∈ S → a ≠ b → k ≠ 0 ∧ γ k = a - b := by
+    intro a
+    by_cases ha : a ∈ S ∧ a ≠ b
+    · obtain ⟨k, hk⟩ := hγΛ a (hS ha.1) ha.2
+      exact ⟨k, fun _ _ ↦ hk⟩
+    · exact ⟨0, fun h1 h2 ↦ absurd ⟨h1, h2⟩ ha⟩
   choose idx hidx using hidx
-  set N : ℕ := (S ×ˢ S).sup fun p ↦ (idx p).natAbs
-  have hg : ∀ b : ℝ, ∃ g : ℂ → ℂ, b ∈ Λ → Differentiable ℂ g ∧ g 0 = 1 ∧
-      (∀ k : ℤ, k ≠ 0 → |k| ≤ N → g (γ b k) = 0) ∧
-      ∀ z : ℂ, ‖g z‖ ≤ C * Real.exp (Real.pi * (D + (τ - D)) * |z.im|) / (1 + ‖z‖) ^ 2 := by
-    intro b
-    by_cases hb : b ∈ Λ
-    · obtain ⟨g, hg⟩ := hlag (γ b) (hγ b hb).1 (hγ b hb).2.1 (hγ b hb).2.2.1 N
-      exact ⟨g, fun _ ↦ hg⟩
-    · exact ⟨0, fun h' ↦ absurd h' hb⟩
-  choose g hg using hg
-  simp only [add_sub_cancel] at hg
+  obtain ⟨g, hg, hg0, hgγ, hgb⟩ := hlag γ hγ0 hγL hγδ (S.sup fun a ↦ (idx a).natAbs)
+  refine ⟨g, hg, hg0, fun a ha hab ↦ ?_, by simpa only [add_sub_cancel] using hgb⟩
+  obtain ⟨hk0, hk⟩ := hidx a ha hab
+  rw [← ofReal_sub, ← hk]
+  refine hgγ _ hk0 ?_
+  rw [Int.abs_eq_natAbs]
+  exact_mod_cast Finset.le_sup (f := fun a ↦ (idx a).natAbs) ha
+
+/-- The finite interpolation problems have solutions with uniformly controlled norms. -/
+private theorem exists_finite_interpolation (hΛ : IsSeparatedReal Λ)
+    (h : bnUpperDensity Λ < ENNReal.ofReal τ) :
+    ∃ K : ℝ, 0 ≤ K ∧ ∀ (v : ℝ → ℂ) (S : Finset ℝ), ↑S ⊆ Λ → ∃ f : ℂ → ℂ, MemPW τ f ∧
+      (∀ a ∈ S, f a = v a) ∧
+      ∫⁻ x : ℝ, ‖f x‖ₑ ^ 2 ≤ ENNReal.ofReal (K * ∑ a ∈ S, ‖v a‖ ^ 2) := by
+  obtain ⟨C, hC, hlag⟩ := exists_lagrange_family hΛ h
+  obtain ⟨B, hB, hBS⟩ := exists_sum_weight_le hΛ
+  set I : ℝ := ∫ y, weight y
+  have hI0 : 0 ≤ I := integral_nonneg weight_nonneg
+  refine ⟨C ^ 2 * B * I, mul_nonneg (by positivity) hI0, fun v S hS ↦ ?_⟩
+  choose! g hg using hlag S hS
   set f : ℂ → ℂ := fun z ↦ ∑ b ∈ S, v b * g b (z - b) with hf
   have hfd : Differentiable ℂ f := by
     refine Differentiable.fun_sum fun b hb ↦ ?_
-    exact ((hg b (hS hb)).1.comp (differentiable_id.sub_const _)).const_mul _
+    exact ((hg b hb).1.comp (differentiable_id.sub_const _)).const_mul _
   have hfb : ∀ z : ℂ, ‖f z‖ ≤ (∑ b ∈ S, ‖v b‖ * C) * Real.exp (Real.pi * τ * |z.im|) := by
     intro z
     rw [Finset.sum_mul]
     refine norm_sum_le_of_le _ fun b hb ↦ ?_
     rw [norm_mul, mul_assoc]
-    refine mul_le_mul_of_nonneg_left (((hg b (hS hb)).2.2.2 (z - b)).trans ?_) (norm_nonneg _)
+    refine mul_le_mul_of_nonneg_left (((hg b hb).2.2.2 (z - b)).trans ?_) (norm_nonneg _)
     rw [sub_im, ofReal_im, sub_zero]
     exact div_le_self (by positivity) (one_le_pow₀ (le_add_of_nonneg_right (norm_nonneg _)))
-  have hfR : ∀ x : ℝ, ‖f x‖ ^ 2 ≤ C ^ 2 * B * ∑ b ∈ S, ‖v b‖ ^ 2 * w (x - b) := by
+  have hfR : ∀ x : ℝ, ‖f x‖ ^ 2 ≤ C ^ 2 * B * ∑ b ∈ S, ‖v b‖ ^ 2 * weight (x - b) := by
     intro x
-    have h1 : ‖f x‖ ≤ C * ∑ b ∈ S, ‖v b‖ * w (x - b) := by
+    have h1 : ‖f x‖ ≤ C * ∑ b ∈ S, ‖v b‖ * weight (x - b) := by
       rw [Finset.mul_sum]
       refine norm_sum_le_of_le _ fun b hb ↦ ?_
       rw [norm_mul, mul_left_comm]
-      refine mul_le_mul_of_nonneg_left (((hg b (hS hb)).2.2.2 (x - b)).trans_eq ?_) (norm_nonneg _)
+      refine mul_le_mul_of_nonneg_left (((hg b hb).2.2.2 (x - b)).trans_eq ?_) (norm_nonneg _)
       rw [← ofReal_sub, ofReal_im, norm_real, Real.norm_eq_abs, abs_zero, mul_zero,
-        Real.exp_zero, mul_one, div_eq_mul_inv]
-    have h2 : (∑ b ∈ S, ‖v b‖ * w (x - b)) ^ 2
-        ≤ (∑ b ∈ S, w (x - b)) * ∑ b ∈ S, ‖v b‖ ^ 2 * w (x - b) := by
-      refine Finset.sum_sq_le_sum_mul_sum_of_sq_le_mul S (fun b _ ↦ hw0 _)
-        (fun b _ ↦ mul_nonneg (sq_nonneg _) (hw0 _)) fun b _ ↦ le_of_eq ?_
+        Real.exp_zero, mul_one, div_eq_mul_inv, weight]
+    have h2 : (∑ b ∈ S, ‖v b‖ * weight (x - b)) ^ 2
+        ≤ (∑ b ∈ S, weight (x - b)) * ∑ b ∈ S, ‖v b‖ ^ 2 * weight (x - b) := by
+      refine Finset.sum_sq_le_sum_mul_sum_of_sq_le_mul S (fun b _ ↦ weight_nonneg _)
+        (fun b _ ↦ mul_nonneg (sq_nonneg _) (weight_nonneg _)) fun b _ ↦ le_of_eq ?_
       ring
     have h3 := pow_le_pow_left₀ (norm_nonneg _) h1 2
     rw [mul_pow] at h3
@@ -194,40 +169,33 @@ private theorem exists_finite_interpolation (hΛ : IsSeparatedReal Λ)
     rw [mul_assoc]
     refine mul_le_mul_of_nonneg_left (h2.trans ?_) (sq_nonneg _)
     exact mul_le_mul_of_nonneg_right (hBS x S hS)
-      (Finset.sum_nonneg fun b _ ↦ mul_nonneg (sq_nonneg _) (hw0 _))
-  have hint : Integrable fun x : ℝ ↦ C ^ 2 * B * ∑ b ∈ S, ‖v b‖ ^ 2 * w (x - b) :=
-    (integrable_finsetSum _ fun b _ ↦ (hwint.comp_sub_right b).const_mul _).const_mul _
-  have hIeq : ∫ x : ℝ, C ^ 2 * B * ∑ b ∈ S, ‖v b‖ ^ 2 * w (x - b)
+      (Finset.sum_nonneg fun b _ ↦ mul_nonneg (sq_nonneg _) (weight_nonneg _))
+  have hint : Integrable fun x : ℝ ↦ C ^ 2 * B * ∑ b ∈ S, ‖v b‖ ^ 2 * weight (x - b) :=
+    (integrable_finsetSum _ fun b _ ↦ (integrable_weight.comp_sub_right b).const_mul _).const_mul _
+  have hIeq : ∫ x : ℝ, C ^ 2 * B * ∑ b ∈ S, ‖v b‖ ^ 2 * weight (x - b)
       = C ^ 2 * B * I * ∑ a ∈ S, ‖v a‖ ^ 2 := by
-    rw [integral_const_mul, integral_finsetSum _ fun b _ ↦ (hwint.comp_sub_right b).const_mul _,
+    rw [integral_const_mul,
+      integral_finsetSum _ fun b _ ↦ (integrable_weight.comp_sub_right b).const_mul _,
       mul_assoc (C ^ 2 * B), Finset.mul_sum S _ I]
     congr 1
     refine Finset.sum_congr rfl fun b _ ↦ ?_
-    rw [integral_const_mul, integral_sub_right_eq_self w b, mul_comm]
+    rw [integral_const_mul, integral_sub_right_eq_self weight b, mul_comm]
   have hfint : ∫⁻ x : ℝ, ‖f x‖ₑ ^ 2 ≤ ENNReal.ofReal (C ^ 2 * B * I * ∑ a ∈ S, ‖v a‖ ^ 2) := by
     rw [← hIeq, ofReal_integral_eq_lintegral_ofReal hint (.of_forall fun x ↦
       mul_nonneg (by positivity)
-        (Finset.sum_nonneg fun b _ ↦ mul_nonneg (sq_nonneg _) (hw0 _)))]
+        (Finset.sum_nonneg fun b _ ↦ mul_nonneg (sq_nonneg _) (weight_nonneg _)))]
     refine lintegral_mono fun x ↦ ?_
-    rw [← ofReal_norm, ← ENNReal.ofReal_pow (norm_nonneg _)]
+    rw [enorm_sq_eq_ofReal]
     exact ENNReal.ofReal_le_ofReal (hfR x)
   refine ⟨f, ⟨hfd, ⟨_, hfb⟩, ?_⟩, fun a ha ↦ ?_, hfint⟩
   · have hcont : Continuous fun x : ℝ ↦ f x := hfd.continuous.comp continuous_ofReal
-    refine (memLp_iff_eLpNorm_of_ne_zero two_ne_zero).2 ?_
-    refine (eLpNorm_lt_top_iff_lintegral_rpow_eNorm_lt_top (two_ne_zero) ENNReal.ofNat_ne_top
-      hcont.aestronglyMeasurable).2 ?_
-    simpa using hfint.trans_lt ENNReal.ofReal_lt_top
+    exact hcont.aestronglyMeasurable.memLp_two_iff_lintegral_enorm_sq_lt_top.2
+      (hfint.trans_lt ENNReal.ofReal_lt_top)
   · simp only [hf]
     rw [Finset.sum_eq_single_of_mem a ha]
-    · rw [sub_self, (hg a (hS ha)).2.1, mul_one]
+    · rw [sub_self, (hg a ha).2.1, mul_one]
     · intro b hb hba
-      obtain ⟨hk0, hk⟩ := hidx (b, a) (hS hb) (hS ha) hba.symm
-      have hkN : |idx (b, a)| ≤ N := by
-        rw [Int.abs_eq_natAbs]
-        exact_mod_cast Finset.le_sup (f := fun p ↦ (idx p).natAbs) (Finset.mk_mem_product hb ha)
-      have h0 := (hg b (hS hb)).2.2.1 _ hk0 hkN
-      rw [hk, ofReal_sub] at h0
-      rw [h0, mul_zero]
+      rw [(hg b hb).2.2.1 a ha hba.symm, mul_zero]
 
 /-- The sum of `|k - u|⁻²` over the integers `k ≥ u + M` is at most `2 / M`. -/
 private theorem sum_inv_sq_le_of_le {u M : ℝ} (hM : 1 ≤ M) (T : Finset ℤ)
@@ -311,23 +279,7 @@ private theorem sum_inv_sq_le {u M : ℝ} (hM : 1 ≤ M) (T : Finset ℤ)
 /-- The evaluation vectors at two different real points are almost orthogonal. -/
 private theorem norm_inner_evalVec_le (hτ : 0 ≤ τ) {x a : ℝ} (h : x ≠ a) :
     ‖⟪evalVec τ x, evalVec τ a⟫_ℂ‖ ≤ 2 / |x - a| := by
-  have h1 : pwFun τ (evalVec τ a) x
-      = TauCeti.paleyWienerFunction (Real.pi * τ) (fun s : ℝ ↦ exp (I * s * (-a : ℂ))) x := by
-    have ht : 0 ≤ Real.pi * τ := by positivity
-    refine congrFun (TauCeti.paleyWienerFunction_congr_ae_restrict ht ?_) _
-    have h2 : evalVec τ a =ᵐ[volume.restrict (Ioc (-(Real.pi * τ)) (Real.pi * τ))]
-        fun s : ℝ ↦ exp (-(I * s * a)) := MemLp.coeFn_toLp _
-    filter_upwards [h2] with s hs
-    rw [hs, mul_neg]
-  have h3 : (x : ℂ) + -(a : ℂ) = ((x - a : ℝ) : ℂ) := by
-    push_cast
-    ring
-  have h4 : (x : ℂ) + -(a : ℂ) ≠ 0 := by
-    rw [h3, ofReal_ne_zero]
-    exact sub_ne_zero.2 h
-  rw [inner_evalVec hτ, h1, TauCeti.paleyWienerFunction_cexp_mul _ h4, h3, norm_div, norm_mul,
-    ← ofReal_mul, ← ofReal_sin, norm_real, norm_real, Real.norm_eq_abs, Real.norm_eq_abs,
-    Complex.norm_two]
+  rw [inner_evalVec hτ, pwFun_evalVec hτ h, norm_real, Real.norm_eq_abs, abs_div, abs_mul, abs_two]
   gcongr
   exact mul_le_of_le_one_right zero_le_two (Real.abs_sin_le_one _)
 
@@ -420,34 +372,67 @@ theorem exists_dual_of_isInterpolatingPW (hτ : 0 ≤ τ) (h : IsInterpolatingPW
   · rw [hpa ⟨a, ha⟩, hp2, lp.single_apply_ne]
     exact fun h' ↦ hab (congrArg Subtype.val h')
 
+/-- The coefficients of `evalVec τ a` in the basis of the lattice `ℤ / τ`. -/
+private theorem sq_norm_inner_latticeBasis_le (hτ : 0 < τ) {u : PWDensity τ} {k : ℤ}
+    (hu : u = ((√(2 * Real.pi * τ))⁻¹ : ℂ) • evalVec τ (k / τ)) {a : ℝ} (hk : (k : ℝ) ≠ τ * a) :
+    ‖⟪u, evalVec τ a⟫_ℂ‖ ^ 2 ≤ 2 * τ / Real.pi * (((k : ℝ) - τ * a) ^ 2)⁻¹ := by
+  have hne : (k : ℝ) / τ ≠ a := fun h ↦ hk (by rw [← h]; field_simp)
+  have h1 := norm_inner_evalVec_le hτ.le hne
+  rw [inner_evalVec hτ.le, show (k : ℝ) / τ - a = (k - τ * a) / τ by field_simp, abs_div,
+    abs_of_pos hτ, div_div_eq_mul_div] at h1
+  rw [norm_inner_smul_evalVec hτ.le hu, mul_pow, inv_pow, Real.sq_sqrt (by positivity)]
+  refine (mul_le_mul_of_nonneg_left (pow_le_pow_left₀ (norm_nonneg _) h1 2)
+    (by positivity)).trans_eq ?_
+  have : (k : ℝ) - τ * a ≠ 0 := sub_ne_zero.2 hk
+  rw [div_pow, sq_abs]
+  field_simp
+
+/-- `evalVec τ a` is close to its projection on the span of the elements of the basis whose indices
+are close to `τ a`. -/
+private theorem norm_evalVec_sub_sum_le (hτ : 0 < τ) {e : HilbertBasis ℤ ℂ (PWDensity τ)}
+    (he : ∀ k : ℤ, e k = ((√(2 * Real.pi * τ))⁻¹ : ℂ) • evalVec τ (k / τ)) {R a : ℝ}
+    (hR : 1 ≤ τ * R) {J : Finset ℤ} (hJ : ∀ k ∉ J, τ * R ≤ |(k : ℝ) - τ * a|) :
+    ‖evalVec τ a - ∑ k ∈ J, ⟪e k, evalVec τ a⟫_ℂ • e k‖ ≤ √(8 / Real.pi / R) := by
+  have hR0 : 0 < R := pos_of_mul_pos_right (one_pos.trans_le hR) hτ.le
+  set y := evalVec τ a - ∑ k ∈ J, ⟪e k, evalVec τ a⟫_ℂ • e k with hy
+  have hrepr : ∀ k : ℤ, e.repr y k = if k ∈ J then 0 else ⟪e k, evalVec τ a⟫_ℂ := by
+    intro k
+    rw [e.repr_apply_apply, hy, inner_sub_right, inner_sum]
+    simp only [inner_smul_right, orthonormal_iff_ite.1 e.orthonormal, mul_ite, mul_one,
+      mul_zero, Finset.sum_ite_eq]
+    split_ifs <;> simp
+  rw [← e.repr.norm_map]
+  refine lp.norm_le_of_forall_sum_le (by norm_num) (Real.sqrt_nonneg _) fun T ↦ ?_
+  simp only [ENNReal.toReal_ofNat, Real.rpow_two]
+  rw [Real.sq_sqrt (by positivity)]
+  simp only [hrepr, apply_ite norm, norm_zero, ite_pow, zero_pow two_ne_zero]
+  rw [Finset.sum_ite, Finset.sum_const_zero, zero_add]
+  have hfar : ∀ k ∈ T.filter (· ∉ J), τ * R ≤ |(k : ℝ) - τ * a| := fun k hk ↦
+    hJ k (Finset.mem_filter.1 hk).2
+  calc ∑ k ∈ T.filter (· ∉ J), ‖⟪e k, evalVec τ a⟫_ℂ‖ ^ 2
+      ≤ ∑ k ∈ T.filter (· ∉ J), 2 * τ / Real.pi * (((k : ℝ) - τ * a) ^ 2)⁻¹ := by
+        refine Finset.sum_le_sum fun k hk ↦ sq_norm_inner_latticeBasis_le hτ (he k) fun h ↦ ?_
+        have := hfar k hk
+        rw [h, sub_self, abs_zero] at this
+        linarith
+    _ ≤ 2 * τ / Real.pi * (4 / (τ * R)) := by
+        rw [← Finset.mul_sum]
+        gcongr
+        exact sum_inv_sq_le hR _ hfar
+    _ = 8 / Real.pi / R := by
+        field_simp
+        ring
+
 /-- The necessary condition of Theorem 2.3. -/
 theorem bnUpperDensity_le_of_isInterpolatingPW (hτ : 0 < τ) (hΛ : IsSeparatedReal Λ)
     (h : IsInterpolatingPW τ Λ) : bnUpperDensity Λ ≤ ENNReal.ofReal τ := by
-  classical
   obtain ⟨C, hC, hdual⟩ := exists_dual_of_isInterpolatingPW hτ.le h
   obtain ⟨e, he⟩ := exists_latticeBasis hτ
-  set c := √(2 * Real.pi * τ)
-  have hc0 : 0 < c := by positivity
   choose! F hF hF1 hF0 using hdual
-  have hcoef : ∀ (k : ℤ) (a : ℝ), (k : ℝ) ≠ τ * a →
-      ‖⟪e k, evalVec τ a⟫_ℂ‖ ^ 2 ≤ 4 * τ ^ 2 / c ^ 2 * (((k : ℝ) - τ * a) ^ 2)⁻¹ := by
-    intro k a hk
-    have hne : (k : ℝ) / τ ≠ a := fun h' ↦ hk (by rw [← h']; field_simp)
-    have h1 := norm_inner_evalVec_le hτ.le hne
-    have h2 : ‖⟪e k, evalVec τ a⟫_ℂ‖ = c⁻¹ * ‖⟪evalVec τ (k / τ), evalVec τ a⟫_ℂ‖ := by
-      rw [he k, inner_smul_left, norm_mul, RCLike.norm_conj, norm_inv, norm_real,
-        Real.norm_of_nonneg hc0.le]
-    have h3 : (k : ℝ) / τ - a = (k - τ * a) / τ := by field_simp
-    rw [h3, abs_div, abs_of_pos hτ, div_div_eq_mul_div] at h1
-    have h4 := pow_le_pow_left₀ (norm_nonneg _)
-      (h2.le.trans (mul_le_mul_of_nonneg_left h1 (inv_nonneg.2 hc0.le))) 2
-    refine h4.trans_eq ?_
-    rw [mul_pow, div_pow, mul_pow, inv_pow, sq_abs]
-    ring
   have key : ∀ η : ℝ, 0 < η → η < 1 → bnUpperDensity Λ ≤ ENNReal.ofReal (τ / (1 - η)) := by
     intro η hη hη1
     have h1η : 0 < 1 - η := by linarith
-    set A : ℝ := 16 * τ / c ^ 2 with hA
+    set A : ℝ := 8 / Real.pi
     have hA0 : 0 ≤ A := by positivity
     set R : ℝ := max (1 / τ) (A * C ^ 2 / η ^ 2)
     have hR0 : 0 < R := lt_max_of_lt_left (by positivity)
@@ -463,79 +448,23 @@ theorem bnUpperDensity_le_of_isInterpolatingPW (hτ : 0 < τ) (hΛ : IsSeparated
         linarith
       exact (pow_le_pow_iff_left₀ (by positivity) hη.le two_ne_zero).1 h2
     refine bnUpperDensity_le_of_forall (C := (2 * τ * R + 1) / (1 - η)) fun x r hr ↦ ?_
-    have hfin := finite_inter_Ioo_of_separated hΛ x (r + x)
+    have hfin : (Λ ∩ Ioo x (r + x)).Finite :=
+      (hΛ.finite_inter_Icc x (r + x)).subset (inter_subset_inter_right Λ Ioo_subset_Icc_self)
     set S := hfin.toFinset with hS
-    have hSm : ∀ a ∈ S, a ∈ Λ ∧ x < a ∧ a < r + x := by
-      intro a ha
-      rw [hS, Finite.mem_toFinset] at ha
-      exact ⟨ha.1, ha.2.1, ha.2.2⟩
+    have hSm : ∀ a ∈ S, a ∈ Λ ∧ x < a ∧ a < r + x := fun a ha ↦ hfin.mem_toFinset.1 ha
     set r' := r + 2 * R with hr'
-    have hr'0 : 0 < r' := by positivity
-    have hJfin : {k : ℤ | (k : ℝ) / τ ∈ Ioo (x - R) (r' + (x - R))}.Finite := by
-      refine (finite_Icc ⌊τ * (x - R)⌋ ⌈τ * (r' + (x - R))⌉).subset fun k hk ↦ ?_
-      obtain ⟨h1, h2⟩ := hk
-      rw [lt_div_iff₀ hτ] at h1
-      rw [div_lt_iff₀ hτ] at h2
-      constructor
-      · exact Int.floor_le_iff.2 (by linarith)
-      · exact Int.le_ceil_iff.2 (by linarith)
-    set J := hJfin.toFinset with hJ
-    have hJcard : (J.card : ℝ) ≤ τ * r' + 1 := by
-      have h1 := abs_ncard_lattice_sub_le hτ hr'0 (x - R)
-      have h2 : ((range fun k : ℤ ↦ (k : ℝ) / τ) ∩ Ioo (x - R) (r' + (x - R))).ncard
-          = J.card := by
-        rw [hJ, ← ncard_eq_toFinset_card _ hJfin, inter_comm, ← image_preimage_eq_inter_range,
-          ncard_image_of_injective]
-        · rfl
-        · intro a b hab
-          have := (div_left_inj₀ hτ.ne').1 hab
-          exact_mod_cast this
-      rw [h2] at h1
-      linarith [(abs_le.1 h1).2]
+    obtain ⟨J, hJ, hJcard⟩ := exists_finset_lattice_Ioo hτ (by positivity : 0 < r') (x - R)
     have happ : ∀ a ∈ S, ‖evalVec τ a - ∑ k ∈ J, ⟪e k, evalVec τ a⟫_ℂ • e k‖ ≤ ε := by
-      intro a ha
-      set y := evalVec τ a - ∑ k ∈ J, ⟪e k, evalVec τ a⟫_ℂ • e k with hy
-      have hrepr : ∀ k : ℤ, e.repr y k = if k ∈ J then 0 else ⟪e k, evalVec τ a⟫_ℂ := by
-        intro k
-        rw [e.repr_apply_apply, hy, inner_sub_right, inner_sum]
-        simp only [inner_smul_right, orthonormal_iff_ite.1 e.orthonormal, mul_ite, mul_one,
-          mul_zero, Finset.sum_ite_eq]
-        split_ifs <;> simp
-      rw [← e.repr.norm_map]
-      refine lp.norm_le_of_forall_sum_le (by norm_num) (Real.sqrt_nonneg _) fun T ↦ ?_
-      simp only [ENNReal.toReal_ofNat, Real.rpow_two]
-      rw [Real.sq_sqrt (by positivity)]
-      simp only [hrepr, apply_ite norm, norm_zero, ite_pow, zero_pow two_ne_zero]
-      rw [Finset.sum_ite, Finset.sum_const_zero, zero_add]
-      have hfar : ∀ k ∈ T.filter (· ∉ J), τ * R ≤ |(k : ℝ) - τ * a| := by
-        intro k hk
-        have hk' := (Finset.mem_filter.1 hk).2
-        rw [hJ, Finite.mem_toFinset, mem_ofPred_eq, mem_Ioo, not_and_or, not_lt, not_lt] at hk'
-        obtain ⟨-, h1, h2⟩ := hSm a ha
-        rcases hk' with h3 | h3
-        · rw [div_le_iff₀ hτ] at h3
-          rw [abs_sub_comm]
-          refine le_trans ?_ (le_abs_self _)
-          nlinarith
-        · rw [le_div_iff₀ hτ] at h3
-          refine le_trans ?_ (le_abs_self _)
-          have h4 : τ * (a + R) ≤ τ * (r' + (x - R)) :=
-            mul_le_mul_of_nonneg_left (by linarith) hτ.le
-          linarith
-      calc ∑ k ∈ T.filter (· ∉ J), ‖⟪e k, evalVec τ a⟫_ℂ‖ ^ 2
-          ≤ ∑ k ∈ T.filter (· ∉ J), 4 * τ ^ 2 / c ^ 2 * (((k : ℝ) - τ * a) ^ 2)⁻¹ := by
-            refine Finset.sum_le_sum fun k hk ↦ hcoef k a fun h' ↦ ?_
-            have := hfar k hk
-            rw [h', sub_self, abs_zero] at this
-            linarith
-        _ ≤ 4 * τ ^ 2 / c ^ 2 * (4 / (τ * R)) := by
-            rw [← Finset.mul_sum]
-            gcongr
-            exact sum_inv_sq_le hτR _ hfar
-        _ = A / R := by
-            rw [hA]
-            field_simp
-            ring
+      refine fun a ha ↦ norm_evalVec_sub_sum_le hτ he hτR fun k hk ↦ ?_
+      obtain ⟨-, h1, h2⟩ := hSm a ha
+      rw [hJ, mem_Ioo, not_and_or, not_lt, not_lt, div_le_iff₀' hτ, le_div_iff₀' hτ] at hk
+      rcases hk with h3 | h3
+      · have := mul_le_mul_of_nonneg_left (show x - R ≤ a - R by linarith) hτ.le
+        rw [abs_sub_comm]
+        exact le_trans (by linarith) (le_abs_self _)
+      · have := mul_le_mul_of_nonneg_left
+          (show a + R ≤ r' + (x - R) by linarith) hτ.le
+        exact le_trans (by linarith) (le_abs_self _)
     have hcard := card_mul_le_of_biorthogonal (ι := ℝ) e.orthonormal (S := S) (J := J)
       (k := fun a ↦ evalVec τ a) (F := F) (C := C) (ε := ε)
       (fun b hb ↦ hF b (hSm b hb).1) (fun a ha b hb ↦ by
@@ -551,7 +480,7 @@ theorem bnUpperDensity_le_of_isInterpolatingPW (hτ : 0 < τ) (hΛ : IsSeparated
       have h2 : τ * r' + 1 = τ * r + (2 * τ * R + 1) := by
         rw [hr']
         ring
-      linarith only [h1, h2, hcard, hJcard]
+      linarith only [h1, h2, hcard, (abs_le.1 hJcard).2]
     rw [hfin.encard_eq_coe_toFinset_card, ← hS]
     refine le_of_eq_of_le ?_ (ENNReal.ofReal_le_ofReal hn)
     simp
@@ -575,64 +504,17 @@ theorem theorem2_3 (hτ : 0 < τ) (hΛ : IsSeparatedReal Λ) :
 /-- A separated sequence with `D⁺_BN(Λ) < τ` is not a uniqueness set for `PW_τ`. -/
 theorem not_isUniquenessPW_of_bnUpperDensity_lt (hΛ : IsSeparatedReal Λ)
     (h : bnUpperDensity Λ < ENNReal.ofReal τ) : ¬ IsUniquenessPW τ Λ := by
-  classical
   intro hu
-  obtain ⟨δ, -, hinj⟩ := injOn_floor_div hΛ
-  have hcount : Λ.Countable :=
-    (mapsTo_univ (fun a : ℝ ↦ ⌊a / δ⌋) Λ).countable_of_injOn hinj countable_univ
   obtain ⟨x, hx⟩ : ∃ x, x ∉ Λ := by
     by_contra! hall
-    exact Cardinal.not_countable_real (hcount.mono fun y _ ↦ hall y)
-  have hsep' : IsSeparatedReal (insert x Λ) := by
-    obtain ⟨d, hd, hsep⟩ := hΛ
-    have hx' : ∃ d' : ℝ, 0 < d' ∧ ∀ a ∈ Λ, d' ≤ |x - a| := by
-      by_cases hnear : ∃ a ∈ Λ, |x - a| < d / 2
-      · obtain ⟨a, ha, hxa⟩ := hnear
-        refine ⟨min (d / 2) |x - a|, lt_min (by positivity) (abs_pos.2 (sub_ne_zero.2
-          fun h' ↦ hx (h' ▸ ha))), fun b hb ↦ ?_⟩
-        rcases eq_or_ne a b with rfl | hab
-        · exact min_le_right _ _
-        refine (min_le_left _ _).trans ?_
-        have h1 := hsep a ha b hb hab
-        have h2 := abs_sub_le a x b
-        rw [abs_sub_comm a x] at h2
-        linarith
-      · push Not at hnear
-        exact ⟨d / 2, by positivity, hnear⟩
-    obtain ⟨d', hd', hxd⟩ := hx'
-    refine ⟨min d d', lt_min hd hd', fun a ha b hb hab ↦ ?_⟩
-    rcases ha with rfl | ha <;> rcases hb with rfl | hb
-    · exact absurd rfl hab
-    · exact (min_le_right _ _).trans (hxd b hb)
-    · rw [abs_sub_comm]
-      exact (min_le_right _ _).trans (hxd a ha)
-    · exact (min_le_left _ _).trans (hsep a ha b hb hab)
-  have hdens : bnUpperDensity (insert x Λ) < ENNReal.ofReal τ := by
-    refine lt_of_le_of_lt ?_ h
-    have hcnt : ∀ r : ℝ, upperCount (insert x Λ) r ≤ upperCount Λ r + (ENNReal.ofReal r)⁻¹ := by
-      intro r
-      refine iSup_le fun y ↦ ?_
-      have h1 : (insert x Λ ∩ Ioo y (r + y)).encard ≤ (Λ ∩ Ioo y (r + y)).encard + 1 := by
-        refine (encard_le_encard ?_).trans (encard_insert_le _ x)
-        rintro z ⟨rfl | hz, hz'⟩
-        · exact mem_insert _ _
-        · exact mem_insert_of_mem _ ⟨hz, hz'⟩
-      refine (ENNReal.div_le_div_right (ENat.toENNReal_le.2 h1) _).trans ?_
-      rw [ENat.toENNReal_add, ENat.toENNReal_one, ENNReal.add_div, one_div]
-      gcongr
-      exact le_iSup (fun y ↦ ((Λ ∩ Ioo y (r + y)).encard : ℝ≥0∞) / ENNReal.ofReal r) y
-    have h2 : Tendsto (fun r : ℝ ↦ (ENNReal.ofReal r)⁻¹) atTop (𝓝 0) := by
-      have := ENNReal.tendsto_ofReal_atTop.inv
-      simpa using this
-    have h3 := (tendsto_upperCount Λ).add h2
-    rw [add_zero] at h3
-    exact (limsup_le_limsup (.of_forall hcnt)).trans_eq h3.limsup_eq
+    exact Cardinal.not_countable_real (hΛ.countable.mono fun y _ ↦ hall y)
   have hv : ∑' a : (insert x Λ : Set ℝ), ‖(if (a : ℝ) = x then 1 else 0 : ℂ)‖ₑ ^ 2 < ∞ := by
     rw [tsum_eq_single (⟨x, mem_insert _ _⟩ : (insert x Λ : Set ℝ)) fun a ha ↦ by
       rw [ite_eq_right fun h' ↦ ha (Subtype.ext h')]
       simp]
     simp
-  obtain ⟨f, hf, hfv⟩ := isInterpolatingPW_of_bnUpperDensity_lt hsep' hdens
+  obtain ⟨f, hf, hfv⟩ := isInterpolatingPW_of_bnUpperDensity_lt (hΛ.insert x)
+    ((bnUpperDensity_insert_le Λ x).trans_lt h)
     (fun a ↦ if a = x then 1 else 0) hv
   have h0 : f = 0 := hu f hf fun a ha ↦ by
     rw [hfv a (mem_insert_of_mem _ ha), ite_eq_right fun h' : a = x ↦ hx (h' ▸ ha)]

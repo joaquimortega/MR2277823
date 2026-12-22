@@ -72,3 +72,6 @@ theorem card_mul_le_of_forall_orthogonal {e : κ → H} (he : Orthonormal ℂ e)
 Let `V`, `P` be as before, and for `γ ∈ J` let `q = e_γ - P e_γ ⟂ V`. If `q ≠ 0`, `g = q/‖q‖` satisfies the hypotheses and `⟪e_γ, g⟫ = ⟪q, q⟫/‖q‖ = ‖q‖`, so `‖q‖ ≤ ε`; if `q = 0`, `ε ≥ 0`
 from `g = 0`, so in all cases `‖q‖² ≤ ε²` and `‖P e_γ‖² = 1 - ‖q‖² ≥ 1 - ε²`. Let `(v_m)` be an orthonormal basis of `V` (`stdOrthonormalBasis`), with `dim V ≤ #S`
 (`finrank_span_finset_le_card`). `∑_{γ∈J}‖P e_γ‖² = ∑_m ∑_{γ∈J} |⟪v_m, e_γ⟫|² ≤ ∑_m ‖v_m‖² = dim V` by Bessel (`Orthonormal.sum_inner_products_le`). ∎ (`J = ∅` is trivial.)
+
+## Implementation notes
+The proofs are those of the text. Weak compactness is proved along an ultrafilter, not with subsequences or the finite intersection property.

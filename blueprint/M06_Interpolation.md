@@ -56,3 +56,8 @@ theorem not_isUniquenessPW_of_bnUpperDensity_lt (hΛ : IsSeparatedReal Λ)
 ```
 Choose `x ∉ Λ` (`Λ` is countable, or separated so not all of `ℝ`). `Λ' = Λ ∪ {x}` is separated (`Λ` is closed and discrete, so `d(x, Λ) > 0`: if `Λ` is `δ`-separated at most one point is in `(x - δ/2, x + δ/2)`), and `D⁺(Λ') = D⁺(Λ) < τ` since the
 counts grow by at most `1` (`upperCount Λ' r ≤ upperCount Λ r + 1/r`; use `tendsto_upperCount`, or `limsup_add_le`). By section 1 there is `f ∈ PW_τ` with `f(x) = 1`, `f = 0` on `Λ`. ∎
+
+## Implementation notes
+* The Lagrange functions of the points of a finite set are collected in `exists_lagrange_family`; the finite problem is `exists_finite_interpolation`.
+* In section 3 the coefficients `⟪e_k, k_a⟫` come from `pwFun_evalVec` (M01), and the tail of `∑|k - u|⁻²` is bounded by a telescoping sum (`sum_inv_sq_le`).
+* The separation of `Λ` is used in the necessary condition only to know that `Λ` has finitely many points in an interval. In section 4 the count is `bnUpperDensity_insert_le` (M03).

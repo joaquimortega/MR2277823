@@ -6,9 +6,11 @@ Authors: Joaquim Ortega-Cerdà
 module
 
 public import DensitiesHarmonicMeasure.Defs
+public import DensitiesHarmonicMeasure.Holomorphic
 public import HarmonicMeasureDensities.HarmonicDensity
-public import TauCeti.Analysis.Complex.JensenFormula
+public import TauCeti.Analysis.Complex.Determinant
 public import TauCeti.Analysis.Complex.HolomorphicFunctions.Montel.Basic
+public import TauCeti.MeasureTheory.Integral.Circle.Average
 
 /-!
 # Interpolation in the Bergman space (M09)
@@ -77,44 +79,26 @@ theorem exists_enorm_sq_le_setLIntegral (τ : ℝ) :
   have hsub : closedBall z (δ / 2) ⊆ 𝔻 := fun w hw ↦
     mem_ball_zero_iff.2 (by linarith [(hnorm w hw).1])
   have han : AnalyticOnNhd ℂ f (closedBall z (δ / 2)) := (hf.analyticOnNhd isOpen_ball).mono hsub
-  have hint : IntegrableOn (fun w ↦ ‖f w‖ ^ 2) (ball z (δ / 2)) :=
-    ((han.continuousOn.norm.pow 2).integrableOn_compact
-      (isCompact_closedBall _ _)).mono_set ball_subset_closedBall
-  set J : ℝ := ∫ w in ball z (δ / 2), ‖f w‖ ^ 2 with hJ
-  have hJ0 : 0 ≤ J := integral_nonneg fun _ ↦ sq_nonneg _
-  have hvol : volume.real (ball z (δ / 2)) = Real.pi * (δ / 2) ^ 2 := by
-    rw [measureReal_def, Complex.volume_ball, ENNReal.toReal_mul, ENNReal.toReal_pow,
-      ENNReal.toReal_ofReal (by positivity), ENNReal.coe_toReal, NNReal.coe_real_pi, mul_comm]
-  have hmean : ‖f z‖ ^ 2 ≤ (Real.pi * (δ / 2) ^ 2)⁻¹ * J := by
-    have h := AnalyticOnNhd.norm_rpow_le_setAverage_ball han (half_pos hδ0) zero_le_two
-    simp only [Real.rpow_two] at h
-    rwa [setAverage_eq, hvol, smul_eq_mul] at h
-  have hmain : ‖f z‖ ^ 2 * δ ^ (2 * τ + 1) ≤ 4 / (Real.pi * c) * (J * (c * δ ^ e)) := by
-    have hpow : δ ^ (2 * τ + 1) = δ ^ e * δ ^ 2 := by
-      rw [← Real.rpow_two, ← Real.rpow_add hδ0, he]
-      ring_nf
-    calc ‖f z‖ ^ 2 * δ ^ (2 * τ + 1)
-        ≤ (Real.pi * (δ / 2) ^ 2)⁻¹ * J * δ ^ (2 * τ + 1) := by gcongr
-      _ = 4 / (Real.pi * c) * (J * (c * δ ^ e)) := by
-          rw [hpow]
-          field_simp
-          ring
-  have hlow : ENNReal.ofReal (J * (c * δ ^ e)) ≤
+  have hpow : (Real.pi * (δ / 2) ^ 2)⁻¹ * δ ^ (2 * τ + 1) = 4 / (Real.pi * c) * (c * δ ^ e) := by
+    rw [show 2 * τ + 1 = e + 2 by rw [he]; ring, Real.rpow_add hδ0, Real.rpow_two]
+    field_simp
+    ring
+  have hlow : (∫⁻ w in ball z (δ / 2), ‖f w‖ₑ ^ 2) * ENNReal.ofReal (c * δ ^ e) ≤
       ∫⁻ w in ball z (δ / 2), ‖f w‖ₑ ^ 2 * ENNReal.ofReal ((1 - ‖w‖) ^ e) := by
-    have hJe : ENNReal.ofReal J = ∫⁻ w in ball z (δ / 2), ‖f w‖ₑ ^ 2 := by
-      rw [hJ, ofReal_integral_eq_lintegral_ofReal hint (ae_of_all _ fun _ ↦ sq_nonneg _)]
-      simp only [ENNReal.ofReal_pow (norm_nonneg _), ofReal_norm]
-    rw [ENNReal.ofReal_mul hJ0, hJe, ← lintegral_mul_const' _ _ ENNReal.ofReal_ne_top]
+    rw [← lintegral_mul_const' _ _ ENNReal.ofReal_ne_top]
     refine setLIntegral_mono' measurableSet_ball fun w hw ↦ ?_
     have h := hnorm w (ball_subset_closedBall hw)
     gcongr
     exact min_rpow_mul_le_rpow e (by norm_num) hδ0 (by linarith [h.1]) h.2
   calc ‖f z‖ₑ ^ 2 * ENNReal.ofReal (δ ^ (2 * τ + 1))
-      = ENNReal.ofReal (‖f z‖ ^ 2 * δ ^ (2 * τ + 1)) := by
-        rw [ENNReal.ofReal_mul (sq_nonneg _), ENNReal.ofReal_pow (norm_nonneg _), ofReal_norm]
-    _ ≤ ENNReal.ofReal (4 / (Real.pi * c) * (J * (c * δ ^ e))) := ENNReal.ofReal_le_ofReal hmain
-    _ = ENNReal.ofReal (4 / (Real.pi * c)) * ENNReal.ofReal (J * (c * δ ^ e)) :=
-        ENNReal.ofReal_mul hK.le
+      ≤ ENNReal.ofReal (Real.pi * (δ / 2) ^ 2)⁻¹ * (∫⁻ w in ball z (δ / 2), ‖f w‖ₑ ^ 2) *
+          ENNReal.ofReal (δ ^ (2 * τ + 1)) := by
+        gcongr
+        exact enorm_sq_le_setLIntegral_ball (half_pos hδ0) han
+    _ = ENNReal.ofReal (4 / (Real.pi * c)) *
+          ((∫⁻ w in ball z (δ / 2), ‖f w‖ₑ ^ 2) * ENNReal.ofReal (c * δ ^ e)) := by
+        rw [mul_right_comm, ← ENNReal.ofReal_mul (by positivity), hpow,
+          ENNReal.ofReal_mul hK.le, mul_assoc, mul_comm (ENNReal.ofReal (c * δ ^ e))]
     _ ≤ _ := by
         rw [ENNReal.ofNNReal_toNNReal]
         gcongr
@@ -274,8 +258,6 @@ theorem exists_dual_of_isInterpolatingBergman (hΛ : Λ ⊆ 𝔻)
   have hfd : DifferentiableOn ℂ (fun z ↦ c * (f₁ z - f₀ z)) 𝔻 := (hf₁.sub hf₀).const_mul c
   have hnorm : bergmanNormSq τ (fun z ↦ c * (f₁ z - f₀ z)) ≤
       ENNReal.ofReal (16 * n / r ^ 2 * (1 - ‖b‖) ^ (2 * τ + 1)) := by
-    have hc2 : ‖c‖ₑ ^ 2 = ENNReal.ofReal (‖c‖ ^ 2) := by
-      rw [ENNReal.ofReal_pow (norm_nonneg _), ofReal_norm]
     have hcn : ‖c‖ ^ 2 * (4 * n) = 16 * n / r ^ 2 * (1 - ‖b‖) ^ (2 * τ + 1) := by
       rw [hc, norm_div, norm_real, norm_real, Real.norm_of_nonneg (hw0 b hb).le,
         Real.norm_of_nonneg (half_pos hr).le, div_pow, hw2 b hb]
@@ -292,7 +274,7 @@ theorem exists_dual_of_isInterpolatingBergman (hΛ : Λ ⊆ 𝔻)
       rw [ENNReal.ofReal_mul (by norm_num), ENNReal.ofReal_natCast, ENNReal.ofReal_ofNat,
         ENNReal.coe_natCast]
       ring
-    rw [hmul, ← hcn, ENNReal.ofReal_mul (sq_nonneg _), ← hc2]
+    rw [hmul, ← hcn, ENNReal.ofReal_mul (sq_nonneg _), ← enorm_sq_eq_ofReal]
     exact mul_le_mul_right h4 _
   refine ⟨_, ⟨hfd, hnorm.trans_lt ENNReal.ofReal_lt_top⟩, ?_, fun a ha hab ↦ ?_, hnorm⟩
   · have h2 := hdiff ⟨b, hb⟩
@@ -302,6 +284,28 @@ theorem exists_dual_of_isInterpolatingBergman (hΛ : Λ ⊆ 𝔻)
     rw [hd, lp.single_apply_ne _ _ _ (fun h ↦ hab (congrArg Subtype.val h))] at h2
     have h3 := (mul_eq_zero.1 h2).resolve_right (ofReal_ne_zero.2 (hw0 a ha).ne')
     simp only [h3, mul_zero]
+
+/-- The real derivative of `mob b` at `w`. -/
+private def mobDeriv (b w : ℂ) : ℂ →L[ℝ] ℂ := (ContinuousLinearMap.toSpanSingleton ℂ
+  (-(1 - conj b * b) / (1 - conj b * w) ^ 2)).restrictScalars ℝ
+
+/-- `mob b` is differentiable in the disk, with the derivative `mobDeriv b`. -/
+private theorem hasFDerivWithinAt_mob {b w : ℂ} (hb : b ∈ 𝔻) (hw : w ∈ 𝔻) :
+    HasFDerivWithinAt (HMD.mob b) (mobDeriv b w) 𝔻 w := by
+  have h := (TauCeti.hasDerivAt_unitDiscMoebiusFormula b w
+    (HMD.one_sub_conj_mul_ne_zero hb (ball_subset_closedBall hw))).neg
+  have h1 : HasDerivAt (HMD.mob b) (-(1 - conj b * b) / (1 - conj b * w) ^ 2) w := by
+    refine (h.congr_deriv (neg_div _ _).symm).congr_of_eventuallyEq (.of_forall fun z ↦ ?_)
+    simp only [HMD.mob, Pi.neg_apply, ← neg_div, neg_sub]
+  exact (h1.hasFDerivAt.restrictScalars ℝ).hasFDerivWithinAt
+
+/-- The Jacobian of `mob b` at `w`. -/
+private theorem det_mobDeriv {b : ℂ} (hb : b ∈ 𝔻) (w : ℂ) :
+    (mobDeriv b w).det = ((1 - ‖b‖ ^ 2) / ‖1 - conj b * w‖ ^ 2) ^ 2 := by
+  have hbb : 0 ≤ 1 - ‖b‖ ^ 2 := by nlinarith [norm_nonneg b, mem_ball_zero_iff.1 hb]
+  rw [mobDeriv, ← ContinuousLinearMap.smulRight_one_eq_toSpanSingleton,
+    ContinuousLinearMap.det_restrictScalars_smulRight_one, norm_div, norm_neg, norm_pow, conj_mul',
+    ← ofReal_pow, ← ofReal_one, ← ofReal_sub, norm_real, Real.norm_of_nonneg hbb]
 
 /-- The change of variables `z = mob b w`: the norm of `f ∘ mob b`, with the weight
 `(1 - |w|²)^{2τ-1}`, is controlled by the norm of `f` and `(1 - |b|)^{-(2τ+1)}`. -/
@@ -319,27 +323,16 @@ private theorem exists_lintegral_comp_mob_le (hτ : 0 < τ) :
   have hb1 : ‖b‖ < 1 := mem_ball_zero_iff.1 hb
   set m : ℝ := (1 - ‖b‖) / 4 with hm
   have hm0 : 0 < m := div_pos (sub_pos.2 hb1) four_pos
-  set f' : ℂ → ℂ →L[ℝ] ℂ := fun w ↦ (ContinuousLinearMap.toSpanSingleton ℂ
-    (-(1 - conj b * b) / (1 - conj b * w) ^ 2)).restrictScalars ℝ
-  have hderiv : ∀ w ∈ 𝔻, HasFDerivWithinAt (HMD.mob b) (f' w) 𝔻 w := by
-    intro w hw
-    have hne := HMD.one_sub_conj_mul_ne_zero hb (ball_subset_closedBall hw)
-    have h1 : HasDerivAt (fun z : ℂ ↦ (b - z) / (1 - conj b * z))
-        (-(1 - conj b * b) / (1 - conj b * w) ^ 2) w := by
-      have hn : HasDerivAt (fun z : ℂ ↦ b - z) (-1) w := (hasDerivAt_id w).const_sub b
-      have hd : HasDerivAt (fun z : ℂ ↦ 1 - conj b * z) (-conj b) w := by
-        simpa using ((hasDerivAt_id w).const_mul (conj b)).const_sub 1
-      exact (hn.div hd hne).congr_deriv (by ring)
-    exact (h1.hasFDerivAt.restrictScalars ℝ).hasFDerivWithinAt
   have himg : HMD.mob b '' 𝔻 = 𝔻 := by
     refine Subset.antisymm (image_subset_iff.2 fun w hw ↦ HMD.mob_mem hb hw) fun w hw ↦ ?_
     exact ⟨HMD.mob b w, HMD.mob_mem hb hw, HMD.mob_mob hb (ball_subset_closedBall hw)⟩
-  have hcv := lintegral_image_eq_lintegral_abs_det_fderiv_mul volume measurableSet_ball hderiv
-    (HMD.mob_injOn hb) (fun z ↦ ‖f z‖ₑ ^ 2 * ENNReal.ofReal ((1 - ‖z‖) ^ e))
+  have hcv := lintegral_image_eq_lintegral_abs_det_fderiv_mul volume measurableSet_ball
+    (fun _ ↦ hasFDerivWithinAt_mob hb) (HMD.mob_injOn hb)
+    (fun z ↦ ‖f z‖ₑ ^ 2 * ENNReal.ofReal ((1 - ‖z‖) ^ e))
   rw [himg] at hcv
   have hpt : ∀ w ∈ 𝔻, ENNReal.ofReal (c * m ^ (2 * τ + 1)) *
       (‖f (HMD.mob b w)‖ₑ ^ 2 * ENNReal.ofReal ((1 - ‖w‖ ^ 2) ^ e)) ≤
-      ENNReal.ofReal |(f' w).det| *
+      ENNReal.ofReal |(mobDeriv b w).det| *
         (‖f (HMD.mob b w)‖ₑ ^ 2 * ENNReal.ofReal ((1 - ‖HMD.mob b w‖) ^ e)) := by
     intro w hw
     have hw1 : ‖w‖ < 1 := mem_ball_zero_iff.1 hw
@@ -359,16 +352,6 @@ private theorem exists_lintegral_comp_mob_le (hτ : 0 < τ) :
       have hD4 : D ^ 2 ≤ 4 := by nlinarith
       have h1 : 1 - ‖b‖ ≤ 1 - ‖b‖ ^ 2 := by nlinarith [norm_nonneg b]
       nlinarith [mul_le_mul_of_nonneg_left hD4 (sub_pos.2 hb1).le]
-    have hdet : (f' w).det = k ^ 2 := by
-      have hgen : ∀ z : ℂ,
-          ((ContinuousLinearMap.toSpanSingleton ℂ z).restrictScalars ℝ).det = ‖z‖ ^ 2 := fun z ↦ by
-        simp [ContinuousLinearMap.det, LinearMap.det_restrictScalars,
-          Algebra.norm_complex_apply, Complex.normSq_eq_norm_sq]
-      have h1 : (f' w).det = ‖-(1 - conj b * b) / (1 - conj b * w) ^ 2‖ ^ 2 := hgen _
-      have h2 : ‖1 - conj b * b‖ = 1 - ‖b‖ ^ 2 := by
-        rw [conj_mul', ← ofReal_pow, ← ofReal_one, ← ofReal_sub, norm_real,
-          Real.norm_of_nonneg hbb.le]
-      rw [h1, norm_div, norm_neg, norm_pow, h2]
     set φ : ℝ := ‖HMD.mob b w‖ with hφ
     have hφ1 : φ < 1 := mem_ball_zero_iff.1 (HMD.mob_mem hb hw)
     have hφ0 : 0 ≤ φ := norm_nonneg _
@@ -397,7 +380,8 @@ private theorem exists_lintegral_comp_mob_le (hτ : 0 < τ) :
     have h := ENNReal.ofReal_le_ofReal hreal
     rw [ENNReal.ofReal_mul (mul_nonneg hc0.le (Real.rpow_nonneg hm0.le _)),
       ENNReal.ofReal_mul (sq_nonneg k)] at h
-    rw [hdet, abs_of_nonneg (sq_nonneg k), mul_left_comm, mul_left_comm (ENNReal.ofReal (k ^ 2))]
+    rw [det_mobDeriv hb, ← hk, abs_of_nonneg (sq_nonneg k), mul_left_comm,
+      mul_left_comm (ENNReal.ofReal (k ^ 2))]
     exact mul_le_mul_right h _
   have hmain : ENNReal.ofReal (c * m ^ (2 * τ + 1)) *
       (∫⁻ w in 𝔻, ‖f (HMD.mob b w)‖ₑ ^ 2 * ENNReal.ofReal ((1 - ‖w‖ ^ 2) ^ e)) ≤
@@ -412,6 +396,43 @@ private theorem exists_lintegral_comp_mob_le (hτ : 0 < τ) :
     field_simp
   rw [hsplit, mul_assoc]
   exact mul_le_mul_right hmain _
+
+/-- Polar coordinates and Chebyshev's inequality: a function with integral at most `M` has a small
+integral on a circle whose radius is in a given interval. -/
+private theorem exists_lintegral_circleMap_le {g : ℂ → ℝ≥0∞} (hgm : Measurable g) {M s R : ℝ}
+    (hM : 0 ≤ M) (hg : ∫⁻ z, g z ≤ ENNReal.ofReal M) (hs : 0 ≤ s) (hsR : s < R) :
+    ∃ r ∈ Ioo s R, ∫⁻ θ in Ioo (-Real.pi) Real.pi, ENNReal.ofReal r * g (circleMap 0 r θ) ≤
+      ENNReal.ofReal ((M + 1) / (R - s)) := by
+  set T : ℝ → ℝ≥0∞ := fun r ↦
+    ∫⁻ θ in Ioo (-Real.pi) Real.pi, ENNReal.ofReal r * g (circleMap 0 r θ)
+  have hcm : Measurable fun p : ℝ × ℝ ↦ ENNReal.ofReal p.1 * g (circleMap 0 p.1 p.2) := by
+    refine (ENNReal.measurable_ofReal.comp measurable_fst).mul (hgm.comp ?_)
+    unfold circleMap
+    fun_prop
+  have hTm : Measurable T := hcm.lintegral_prod_right'
+  have hpolar : ∫⁻ r in Ioo s R, T r ≤ ENNReal.ofReal M := by
+    have h1 : ∫⁻ p in polarCoord.target, ENNReal.ofReal p.1 * g (circleMap 0 p.1 p.2) =
+        ∫⁻ z, g z := by
+      rw [← Complex.lintegral_comp_polarCoord_symm g]
+      refine setLIntegral_congr_fun polarCoord.open_target.measurableSet fun p _ ↦ ?_
+      have : Complex.polarCoord.symm p = circleMap 0 p.1 p.2 := by
+        rw [Complex.polarCoord_symm_apply, circleMap_zero, exp_mul_I, ofReal_cos, ofReal_sin]
+      simp only [this, smul_eq_mul]
+    have h2 : ∫⁻ p in Ioo s R ×ˢ Ioo (-Real.pi) Real.pi,
+        ENNReal.ofReal p.1 * g (circleMap 0 p.1 p.2) = ∫⁻ r in Ioo s R, T r := by
+      rw [Measure.volume_eq_prod, ← Measure.prod_restrict, lintegral_prod _ hcm.aemeasurable]
+    rw [← h2]
+    refine (lintegral_mono_set ?_).trans (h1.le.trans ?_)
+    · rw [polarCoord_target]
+      exact prod_mono (fun r hr ↦ hs.trans_lt hr.1) Subset.rfl
+    · exact hg
+  by_contra! hcon
+  have h1 : ∫⁻ _ in Ioo s R, ENNReal.ofReal ((M + 1) / (R - s)) ≤ ∫⁻ r in Ioo s R, T r :=
+    setLIntegral_mono hTm fun r hr ↦ (hcon r hr).le
+  have hRs : 0 < R - s := sub_pos.2 hsR
+  rw [setLIntegral_const, Real.volume_Ioo, ← ENNReal.ofReal_mul (by positivity),
+    div_mul_cancel₀ _ hRs.ne'] at h1
+  linarith [(ENNReal.ofReal_le_ofReal_iff hM).1 (h1.trans hpolar)]
 
 /-- A radius in `(s, (1 + s) / 2)` on which the mean of `|F|²` is at most `(1 - s)^{-2τ}`. -/
 private theorem exists_radius (τ : ℝ) {M : ℝ} (hM : 0 ≤ M) :
@@ -442,42 +463,13 @@ private theorem exists_radius (τ : ℝ) {M : ℝ} (hM : 0 ≤ M) :
       by_cases hw : w ∈ 𝔻 <;> simp [hg, hw]
     rw [h2]
     exact (h1.pow_const 2).mul (Measurable.indicator (by fun_prop) measurableSet_ball)
-  set T : ℝ → ℝ≥0∞ := fun r ↦
-    ∫⁻ θ in Ioo (-Real.pi) Real.pi, ENNReal.ofReal r * g (circleMap 0 r θ)
-  have hcm : Measurable fun p : ℝ × ℝ ↦ ENNReal.ofReal p.1 * g (circleMap 0 p.1 p.2) := by
-    refine (ENNReal.measurable_ofReal.comp measurable_fst).mul (hgm.comp ?_)
-    unfold circleMap
-    fun_prop
-  have hTm : Measurable T := hcm.lintegral_prod_right'
-  have hpolar : ∫⁻ r in Ioo s R, T r ≤ ENNReal.ofReal M := by
-    have h1 : ∫⁻ p in polarCoord.target, ENNReal.ofReal p.1 * g (circleMap 0 p.1 p.2) =
-        ∫⁻ z, g z := by
-      rw [← Complex.lintegral_comp_polarCoord_symm g]
-      refine setLIntegral_congr_fun polarCoord.open_target.measurableSet fun p _ ↦ ?_
-      have : Complex.polarCoord.symm p = circleMap 0 p.1 p.2 := by
-        rw [Complex.polarCoord_symm_apply, circleMap_zero, exp_mul_I, ofReal_cos, ofReal_sin]
-      simp only [this, smul_eq_mul]
-    have h2 : ∫⁻ p in Ioo s R ×ˢ Ioo (-Real.pi) Real.pi,
-        ENNReal.ofReal p.1 * g (circleMap 0 p.1 p.2) = ∫⁻ r in Ioo s R, T r := by
-      rw [Measure.volume_eq_prod, ← Measure.prod_restrict, lintegral_prod _ hcm.aemeasurable]
-    rw [← h2]
-    refine (lintegral_mono_set ?_).trans (h1.le.trans ?_)
-    · rw [polarCoord_target]
-      exact prod_mono (fun r hr ↦ lt_trans (by linarith [hs.1] : (0 : ℝ) < s) hr.1) Subset.rfl
-    · rwa [hg, lintegral_indicator measurableSet_ball]
-  have hex : ∃ r ∈ Ioo s R, T r ≤ ENNReal.ofReal (2 * (M + 1) / (1 - s)) := by
-    by_contra! hcon
-    have h1 : ∫⁻ _ in Ioo s R, ENNReal.ofReal (2 * (M + 1) / (1 - s)) ≤ ∫⁻ r in Ioo s R, T r :=
-      setLIntegral_mono hTm fun r hr ↦ (hcon r hr).le
-    rw [setLIntegral_const, Real.volume_Ioo, ← ENNReal.ofReal_mul (by positivity)] at h1
-    have h2 : 2 * (M + 1) / (1 - s) * (R - s) = M + 1 := by
-      rw [hR]
-      field_simp
-      ring
-    rw [h2] at h1
-    have h3 := (ENNReal.ofReal_le_ofReal_iff hM).1 (h1.trans hpolar)
-    linarith
-  obtain ⟨r, hr, hTr⟩ := hex
+  have hgM : ∫⁻ z, g z ≤ ENNReal.ofReal M := by
+    rwa [hg, lintegral_indicator measurableSet_ball]
+  have hRs : (M + 1) / (R - s) = 2 * (M + 1) / (1 - s) := by
+    rw [show R - s = (1 - s) / 2 by rw [hR]; ring, div_div_eq_mul_div, mul_comm]
+  obtain ⟨r, hr, hTr⟩ := exists_lintegral_circleMap_le hgm hM hgM (by linarith [hs.1])
+    (show s < R by rw [hR]; linarith)
+  rw [hRs] at hTr
   refine ⟨r, hr, ?_⟩
   have hr12 : 1 / 2 < r := lt_of_le_of_lt hs.1 hr.1
   have hr0 : 0 < r := by linarith
@@ -501,7 +493,8 @@ private theorem exists_radius (τ : ℝ) {M : ℝ} (hM : 0 ≤ M) :
     refine min_rpow_mul_le_rpow e (by norm_num) hs1 ?_ ?_
     · nlinarith [hr.1]
     · nlinarith [hr.1]
-  have hlow : ENNReal.ofReal (r * W * J) ≤ T r := by
+  have hlow : ENNReal.ofReal (r * W * J) ≤
+      ∫⁻ θ in Ioo (-Real.pi) Real.pi, ENNReal.ofReal r * g (circleMap 0 r θ) := by
     have hJe : ENNReal.ofReal J =
         ∫⁻ θ in Ioo (-Real.pi) Real.pi, ENNReal.ofReal (‖F (circleMap 0 r θ)‖ ^ 2) := by
       rw [hJ, intervalIntegral.integral_of_le hπ, integral_Ioc_eq_integral_Ioo,
@@ -522,12 +515,6 @@ private theorem exists_radius (τ : ℝ) {M : ℝ} (hM : 0 ≤ M) :
       mul_le_mul_of_nonneg_right hr12.le (mul_nonneg hW0.le hJ0)
     have h2 : 4 * (M + 1) / (1 - s) = 2 * (2 * (M + 1) / (1 - s)) := by ring
     nlinarith
-  have havg : Real.circleAverage (fun z ↦ ‖F z‖ ^ 2) 0 r = (2 * Real.pi)⁻¹ * J := by
-    have hper : Function.Periodic (fun θ ↦ ‖F (circleMap 0 r θ)‖ ^ 2) (2 * Real.pi) :=
-      fun θ ↦ by simp only [periodic_circleMap 0 r θ]
-    have h := hper.intervalIntegral_add_eq 0 (-Real.pi)
-    rw [zero_add, show -Real.pi + 2 * Real.pi = Real.pi by ring] at h
-    rw [Real.circleAverage_def, smul_eq_mul, h]
   have hpow : (1 - s) ^ (-(2 * τ)) = ((1 - s) * (1 - s) ^ e)⁻¹ := by
     rw [Real.rpow_neg hs1.le]
     congr 1
@@ -536,7 +523,7 @@ private theorem exists_radius (τ : ℝ) {M : ℝ} (hM : 0 ≤ M) :
     ring_nf
   calc Real.circleAverage (fun z ↦ ‖F z‖ ^ 2) 0 r
       ≤ (2 * Real.pi)⁻¹ * (4 * (M + 1) / (1 - s) / W) := by
-        rw [havg]
+        rw [TauCeti.circleAverage_eq_integral_neg_pi_pi, smul_eq_mul]
         gcongr
     _ = 4 * (M + 1) / (c * (2 * Real.pi)) * (1 - s) ^ (-(2 * τ)) := by
         rw [hpow, hW]
@@ -549,113 +536,49 @@ private theorem sum_log_le_of_circleAverage_le {F : ℂ → ℂ} {r L : ℝ} (hr
     (hA : Real.circleAverage (fun z ↦ ‖F z‖ ^ 2) 0 r ≤ L) (Z : Finset ℂ)
     (hZ : ∀ u ∈ Z, F u = 0 ∧ ‖u‖ ≤ r) :
     ∑ u ∈ Z, Real.log (r / ‖u‖) ≤ Real.log L / 2 := by
-  classical
-  have hab : |r| = r := abs_of_pos hr
-  have hsub : closedBall (0 : ℂ) r ⊆ 𝔻 := closedBall_subset_ball hr1
-  have han : AnalyticOnNhd ℂ F (closedBall 0 |r|) := by
-    rw [hab]
-    exact (hF.analyticOnNhd isOpen_ball).mono hsub
-  have h0mem : (0 : ℂ) ∈ closedBall (0 : ℂ) |r| := mem_closedBall_self (abs_nonneg _)
+  have han : AnalyticOnNhd ℂ F (closedBall 0 r) :=
+    (hF.analyticOnNhd isOpen_ball).mono (closedBall_subset_ball hr1)
   have hL0 : 0 < L := (Real.exp_pos 1).trans_le hL
   have hlogL : 1 ≤ Real.log L := (Real.le_log_iff_exp_le hL0).2 hL
-  have hF00 : F 0 ≠ 0 := by
-    rw [hF0]
-    exact one_ne_zero
-  have hJ := han.meromorphicOn.circleAverage_log_norm hr.ne'
-  have htrail : meromorphicTrailingCoeffAt F 0 = 1 := by
-    rw [(han 0 h0mem).meromorphicTrailingCoeffAt_of_ne_zero hF00, hF0]
-  have hdiv0 : MeromorphicOn.divisor F (closedBall 0 |r|) 0 = 0 := by
-    rw [han.meromorphicOn.divisor_apply h0mem,
-      (han 0 h0mem).meromorphicOrderAt_eq, (han 0 h0mem).analyticOrderAt_eq_zero.2 hF00]
-    simp
-  rw [htrail, hdiv0] at hJ
-  simp only [norm_one, Real.log_one, Int.cast_zero, zero_mul, add_zero, zero_sub,
-    norm_neg] at hJ
-  have hnonneg : ∀ u, 0 ≤ (MeromorphicOn.divisor F (closedBall 0 |r|) u : ℝ) *
-      Real.log (r * ‖u‖⁻¹) := by
-    intro u
-    by_cases hu : u ∈ closedBall (0 : ℂ) |r|
-    · refine mul_nonneg (mod_cast MeromorphicOn.AnalyticOnNhd.divisor_nonneg han u) ?_
-      rcases eq_or_ne u 0 with rfl | hu0
-      · simp
-      · rw [mem_closedBall_zero_iff, hab] at hu
-        refine Real.log_nonneg ?_
-        rw [← div_eq_mul_inv, one_le_div (norm_pos_iff.2 hu0)]
-        exact hu
-    · simp [hu]
-  have hdiv1 : ∀ u ∈ Z, 1 ≤ MeromorphicOn.divisor F (closedBall 0 |r|) u := by
-    intro u hu
-    have humem : u ∈ closedBall (0 : ℂ) |r| := by
-      rw [mem_closedBall_zero_iff, hab]
-      exact (hZ u hu).2
-    have hne : analyticOrderAt F u ≠ ⊤ :=
-      han.analyticOrderAt_ne_top_of_isPreconnected (convex_closedBall _ _).isPreconnected h0mem
-        humem (by rw [(han 0 h0mem).analyticOrderAt_eq_zero.2 hF00]; exact ENat.zero_ne_top)
-    have hne0 : analyticOrderAt F u ≠ 0 :=
-      (han u humem).analyticOrderAt_ne_zero.2 (hZ u hu).1
-    obtain ⟨n, hn⟩ := ENat.ne_top_iff_exists.1 hne
-    have hn0 : n ≠ 0 := by
-      rintro rfl
-      exact hne0 (by rw [← hn, Nat.cast_zero])
-    rw [han.meromorphicOn.divisor_apply humem, (han u humem).meromorphicOrderAt_eq, ← hn]
-    simpa using Nat.one_le_iff_ne_zero.2 hn0
-  have hsum : ∑ u ∈ Z, Real.log (r / ‖u‖) ≤
-      ∑ᶠ u, (MeromorphicOn.divisor F (closedBall 0 |r|) u : ℝ) * Real.log (r * ‖u‖⁻¹) := by
-    set D := MeromorphicOn.divisor F (closedBall 0 |r|)
-    have hfin : D.support.Finite := D.finiteSupport (isCompact_closedBall _ _)
-    rw [finsum_eq_sum_of_support_subset _ (s := hfin.toFinset ∪ Z)]
-    · refine le_trans (Finset.sum_le_sum fun u hu ↦ ?_)
-        (Finset.sum_le_sum_of_subset_of_nonneg Finset.subset_union_right
-          fun u _ _ ↦ hnonneg u)
-      have h1 : (1 : ℝ) ≤ D u := mod_cast hdiv1 u hu
-      have h2 : 0 ≤ Real.log (r * ‖u‖⁻¹) := by
-        rcases eq_or_ne u 0 with rfl | hu0
-        · simp
-        refine Real.log_nonneg ?_
-        rw [← div_eq_mul_inv, one_le_div (norm_pos_iff.2 hu0)]
-        exact (hZ u hu).2
-      rw [div_eq_mul_inv]
-      exact le_mul_of_one_le_left h2 h1
-    · intro u hu
-      rw [Finset.coe_union, hfin.coe_toFinset]
-      refine Or.inl fun h ↦ hu ?_
-      simp [h]
-  have hsph : sphere (0 : ℂ) |r| ⊆ closedBall 0 |r| := sphere_subset_closedBall
-  have hmean : Real.circleAverage (fun z ↦ Real.log ‖F z‖) 0 r ≤ Real.log L / 2 := by
-    set a : ℝ := (2 * L)⁻¹ with ha
-    set b : ℝ := (Real.log L - 1) / 2 with hb
-    have h1 : Real.circleAverage (fun z ↦ Real.log ‖F z‖) 0 r ≤
-        Real.circleAverage (fun z ↦ a • ‖F z‖ ^ 2 + b) 0 r := by
-      refine Real.circleAverage_mono (han.mono hsph).meromorphicOn.circleIntegrable_log_norm
-        (ContinuousOn.circleIntegrable' ?_) fun z _ ↦ ?_
-      · exact (((han.continuousOn.mono hsph).norm.pow 2).const_smul a).add continuousOn_const
-      rcases eq_or_ne (F z) 0 with h | h
-      · have : 0 ≤ b := by
-          rw [hb]
-          linarith
-        simpa [h] using this
-      have hn : 0 < ‖F z‖ ^ 2 := pow_pos (norm_pos_iff.2 h) 2
-      have h2 := Real.log_le_sub_one_of_pos (div_pos hn hL0)
-      rw [Real.log_div hn.ne' hL0.ne', Real.log_pow, Nat.cast_ofNat] at h2
-      have h3 : a * ‖F z‖ ^ 2 = ‖F z‖ ^ 2 / L / 2 := by
-        rw [ha]
-        field_simp
-      rw [smul_eq_mul, h3, hb]
-      linarith
-    have h2 : Real.circleAverage (fun z ↦ a • ‖F z‖ ^ 2 + b) 0 r =
-        a * Real.circleAverage (fun z ↦ ‖F z‖ ^ 2) 0 r + b := by
-      have hci' : CircleIntegrable (fun z ↦ a • ‖F z‖ ^ 2) 0 r :=
-        ContinuousOn.circleIntegrable' (((han.continuousOn.mono hsph).norm.pow 2).const_smul a)
-      rw [Real.circleAverage_fun_add hci' (circleIntegrable_const b 0 r),
-        Real.circleAverage_fun_smul, Real.circleAverage_const, smul_eq_mul]
-    have h3 : a * Real.circleAverage (fun z ↦ ‖F z‖ ^ 2) 0 r ≤ 1 / 2 := by
-      refine (mul_le_mul_of_nonneg_left hA (by positivity)).trans_eq ?_
+  have hJ := sum_log_add_le_circleAverage hr han (by rw [hF0]; exact one_ne_zero) Z hZ
+  rw [hF0, norm_one, Real.log_one, add_zero] at hJ
+  have hsph : sphere (0 : ℂ) |r| ⊆ closedBall 0 r := by
+    rw [abs_of_pos hr]
+    exact sphere_subset_closedBall
+  refine hJ.trans ?_
+  set a : ℝ := (2 * L)⁻¹ with ha
+  set b : ℝ := (Real.log L - 1) / 2 with hb
+  have h1 : Real.circleAverage (fun z ↦ Real.log ‖F z‖) 0 r ≤
+      Real.circleAverage (fun z ↦ a • ‖F z‖ ^ 2 + b) 0 r := by
+    refine Real.circleAverage_mono (han.mono hsph).meromorphicOn.circleIntegrable_log_norm
+      (ContinuousOn.circleIntegrable' ?_) fun z _ ↦ ?_
+    · exact (((han.continuousOn.mono hsph).norm.pow 2).const_smul a).add continuousOn_const
+    rcases eq_or_ne (F z) 0 with h | h
+    · have : 0 ≤ b := by
+        rw [hb]
+        linarith
+      simpa [h] using this
+    have hn : 0 < ‖F z‖ ^ 2 := pow_pos (norm_pos_iff.2 h) 2
+    have h2 := Real.log_le_sub_one_of_pos (div_pos hn hL0)
+    rw [Real.log_div hn.ne' hL0.ne', Real.log_pow, Nat.cast_ofNat] at h2
+    have h3 : a * ‖F z‖ ^ 2 = ‖F z‖ ^ 2 / L / 2 := by
       rw [ha]
       field_simp
-    refine h1.trans (h2.le.trans ?_)
-    rw [hb]
+    rw [smul_eq_mul, h3, hb]
     linarith
-  exact hsum.trans (hJ ▸ hmean)
+  have h2 : Real.circleAverage (fun z ↦ a • ‖F z‖ ^ 2 + b) 0 r =
+      a * Real.circleAverage (fun z ↦ ‖F z‖ ^ 2) 0 r + b := by
+    have hci' : CircleIntegrable (fun z ↦ a • ‖F z‖ ^ 2) 0 r :=
+      ContinuousOn.circleIntegrable' (((han.continuousOn.mono hsph).norm.pow 2).const_smul a)
+    rw [Real.circleAverage_fun_add hci' (circleIntegrable_const b 0 r),
+      Real.circleAverage_fun_smul, Real.circleAverage_const, smul_eq_mul]
+  have h3 : a * Real.circleAverage (fun z ↦ ‖F z‖ ^ 2) 0 r ≤ 1 / 2 := by
+    refine (mul_le_mul_of_nonneg_left hA (by positivity)).trans_eq ?_
+    rw [ha]
+    field_simp
+  refine h1.trans (h2.le.trans ?_)
+  rw [hb]
+  linarith
 
 /-- Jensen's formula in invariant form: for an interpolating sequence the sums
 `∑ log (s / ρ(a, b))` over the points at distance less than `s` from a point `b` of the sequence are
@@ -665,7 +588,6 @@ theorem exists_sum_log_le_of_isInterpolatingBergman (hτ : 0 < τ) (hΛ : Λ ⊆
     ∃ C : ℝ, ∀ b ∈ Λ, ∀ s ∈ Ioo (0 : ℝ) 1, ∀ F : Finset ℂ,
       (∀ a ∈ F, a ∈ Λ ∧ a ≠ b ∧ HMD.rho a b < s) →
       ∑ a ∈ F, Real.log (s / HMD.rho a b) ≤ τ * Real.log (1 / (1 - s)) + C := by
-  classical
   obtain ⟨C₀, hC₀, hdual⟩ := exists_dual_of_isInterpolatingBergman hΛ h
   obtain ⟨K₁, hK₁, hcv⟩ := exists_lintegral_comp_mob_le hτ
   obtain ⟨K, -, hrad⟩ := exists_radius τ (M := K₁ * C₀) (mul_nonneg hK₁.le hC₀)
@@ -681,10 +603,7 @@ theorem exists_sum_log_le_of_isInterpolatingBergman (hτ : 0 < τ) (hΛ : Λ ⊆
     hf.differentiableOn.comp (fun w hw ↦ (HMD.analyticAt_mob hb𝔻
       (ball_subset_closedBall hw)).differentiableAt.differentiableWithinAt)
       fun w hw ↦ HMD.mob_mem hb𝔻 hw
-  have hG0 : G 0 = 1 := by
-    have : HMD.mob b 0 = b := by simp [HMD.mob]
-    rw [hG]
-    simp only [this, hfb]
+  have hG0 : G 0 = 1 := by simp only [hG, HMD.mob_zero, hfb]
   have hGn : (∫⁻ w in 𝔻, ‖G w‖ₑ ^ 2 * ENNReal.ofReal ((1 - ‖w‖ ^ 2) ^ (2 * τ - 1))) ≤
       ENNReal.ofReal (K₁ * C₀) := by
     have hp : 0 < (1 - ‖b‖) ^ (2 * τ + 1) := Real.rpow_pos_of_pos hb1 _
@@ -758,7 +677,6 @@ theorem exists_sum_log_le_of_isInterpolatingBergman (hτ : 0 < τ) (hΛ : Λ ⊆
 sufficient.) -/
 theorem upperDensity_le_of_isInterpolatingBergman (hτ : 0 < τ) (hΛ : HMD.IsSeparatedSeq Λ)
     (h : IsInterpolatingBergman τ Λ) : HMD.upperDensity Λ ≤ ENNReal.ofReal τ := by
-  classical
   by_contra! hlt
   obtain ⟨β, -, hτβ, hβ⟩ := ENNReal.lt_iff_exists_real_btwn.1 hlt
   have hτβ' : τ < β := (ENNReal.ofReal_lt_ofReal_iff'.1 hτβ).1

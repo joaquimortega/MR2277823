@@ -1,6 +1,6 @@
 # M09 — Interpolation in the Bergman space (`Bergman.lean`)
 
-**Paper**: Theorem 2.4, p. 70 (quoted from Seip). Only `Λ` interpolating ⟹ `D⁺_S(Λ) ≤ τ` is formalized. **Depends on**: `Defs`; `HMD` (`Disc`, `Sums`, `Density`, `HarmonicDensity`); Tau Ceti `Complex.JensenFormula`. **Used by**: M13.
+**Paper**: Theorem 2.4, p. 70 (quoted from Seip). Only `Λ` interpolating ⟹ `D⁺_S(Λ) ≤ τ` is formalized. **Depends on**: `Defs`, `Holomorphic`; `HMD` (`Disc`, `Sums`, `Density`, `HarmonicDensity`); Tau Ceti `Complex.JensenFormula`. **Used by**: M11 (the pointwise bound).
 
 `dm = (1 - |z|)^{2τ-1} dA` on `𝔻`; `‖f‖² = ∫|f|² dm`.
 
@@ -72,3 +72,9 @@ theorem upperHarmonicDensity_le_of_isInterpolatingBergman (hτ : 0 < τ)
 Suppose `D⁺_S(Λ) > τ`; let `τ < β`, `ofReal β < D⁺_S(Λ)`. `HMD.exists_le_center`: there is `C` such that for `r` arbitrarily close to `1` there are `b ∈ Λ` and `F ⊆ {a ∈ Λ : 1/2 < ρ(a,b) < r}` finite with `β log(1/(1-r)) - C ≤ ∑_F green a b`. Now `green a b = log(1/ρ) = log(s/ρ) + log(1/s)`, with `s = r`. By section 2,
 `∑_F log(r/ρ(a,b)) ≤ τ log(1/(1-r)) + C'`. The number of points: `#F ≤ C''/(1-r)` (`HMD.exists_card_le` for `mob b '' Λ`, `‖mob b a‖ = ρ(b,a)`, with `SepBy.image_mob`), and `log(1/r) ≤ (1-r)/r ≤ 2(1-r)`, so `#F log(1/r) ≤ 2C''`. So `(β - τ) log(1/(1-r)) ≤ C'''` for a sequence `r → 1`: contradiction. (`exists_le_center` is `∃ᶠ r in 𝓝[<] 1`; intersect with the eventual conditions `r ≥ 1/2` and `(β-τ) log(1/(1-r)) > C'''`. `a ≠ b` follows from `1/2 < ρ(a,b)` and `rho_self`.)
 The second statement: `HMD.theorem3_1` (`D⁺_S = D⁺_h`; already half of it, `upperHarmonicDensity_le_upperDensity`, is enough). ∎
+
+## Implementation notes
+* `exists_dual_of_isInterpolatingBergman` is the variant with Baire's theorem on `ℓ²(Λ)`. The difference of the two solutions for the centre of a ball and for a point near it replaces convexity and symmetry.
+* The derivative of `mob b` comes from Tau Ceti's `hasDerivAt_unitDiscMoebiusFormula`, its Jacobian from `ContinuousLinearMap.det_restrictScalars_smulRight_one`.
+* No monotonicity of circle means is used: `exists_lintegral_circleMap_le` (polar coordinates and Chebyshev's inequality) gives a radius `r ∈ (s, (1+s)/2)` with a small mean. The mean is bounded by a constant `L ≥ e`, so that Jensen's inequality for `log` holds at the zeros too, without an a.e. argument.
+* The second statement uses only `HMD.upperHarmonicDensity_le_upperDensity`.

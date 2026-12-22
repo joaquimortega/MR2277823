@@ -1,6 +1,6 @@
 # M05 — Lagrange functions of perturbed lattices (`Lagrange.lean`)
 
-**Depends on**: Mathlib only. **Used by**: M06. This is the construction behind the sufficiency in Theorem 2.3.
+**Depends on**: Mathlib; one bound of `sin` from Tau Ceti. **Used by**: M06. This is the construction behind the sufficiency in Theorem 2.3.
 
 ```lean
 /-- The Lagrange function of a finite part of a perturbed lattice. The constant depends only on `D`,
@@ -36,3 +36,8 @@ A cruder way with the same result: use dyadic or `log`-free bounds as long as th
 
 *Lean hints.* Mathlib has `Real.sinc` and maybe a complex version; define locally `csinc z := ∫ s in (-1:ℝ)..1, exp(iπsz)/2`, or `dslope sin 0 (πz)`. `1 + x ≤ exp x` for the product: `Finset.prod_le_prod`, `Real.add_one_le_exp`,
 `Real.exp_sum`. Keep the logarithm sums over `Finset.Icc (-N) N \ {0}`; harmonic sums: `harmonic_le_one_add_log`.
+
+## Implementation notes
+* `sinc` is `dslope sin 0 (πz)` (`csinc`); its decay for small `|z|` comes from compactness, not from the integral representation. `|sin z| ≤ e^{|Im z|}` is Tau Ceti's `Complex.norm_sin_le_exp_abs_im`.
+* `csinc` and the function of `exists_sinc` (M01) are two constructions of the same function: here only growth and decay on `ℂ` are needed, there only membership in `PW_τ`, and M05 does not depend on M01.
+* The logarithmic sum is split into `sum_inv_abs_le`, `sum_inv_norm_sub_le` and `sum_far_le`. The hypothesis `γ 0 = 0` of `exists_lagrange` is not needed, because the product does not contain `γ 0`; it stays in the statement, which is frozen.

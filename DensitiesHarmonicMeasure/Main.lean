@@ -5,12 +5,8 @@ Authors: Joaquim Ortega-Cerdà
 -/
 module
 
-public import DensitiesHarmonicMeasure.Bergman
 public import DensitiesHarmonicMeasure.BeurlingMalliavin
-public import DensitiesHarmonicMeasure.GarnettGehringJones
 public import DensitiesHarmonicMeasure.Interpolation
-public import DensitiesHarmonicMeasure.Korenblum
-public import DensitiesHarmonicMeasure.Sampling
 public import HarmonicMeasureDensities.HarmonicDensity
 
 /-!
@@ -73,9 +69,7 @@ private theorem isUniquenessPW_lattice {d : ℝ} (hd : 0 < d) :
 private theorem isSamplingPW_lattice {d : ℝ} (hd : 0 < d) :
     IsSamplingPW d (range fun k : ℤ ↦ (k : ℝ) / d) := by
   refine ⟨(max d d⁻¹).toNNReal, fun f hf ↦ ?_⟩
-  have hinj : Function.Injective fun k : ℤ ↦ (k : ℝ) / d := fun a b hab ↦ by
-    exact_mod_cast (div_left_inj₀ hd.ne').1 hab
-  rw [tsum_range (fun a : ℝ ↦ ‖f a‖ₑ ^ 2) hinj, hf.tsum_lattice hd le_rfl]
+  rw [tsum_range (fun a : ℝ ↦ ‖f a‖ₑ ^ 2) (injective_intCast_div hd), hf.tsum_lattice hd le_rfl]
   change ENNReal.ofReal d * _ ≤ ENNReal.ofReal (max d d⁻¹) * _ ∧
     _ ≤ ENNReal.ofReal (max d d⁻¹) * (ENNReal.ofReal d * _)
   constructor

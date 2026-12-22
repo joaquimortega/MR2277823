@@ -5,10 +5,12 @@ Authors: Joaquim Ortega-Cerdà
 -/
 module
 
-public import DensitiesHarmonicMeasure.Defs
-public import TauCeti.Analysis.Complex.JensenFormula
+public import DensitiesHarmonicMeasure.Holomorphic
+public import DensitiesHarmonicMeasure.Separated
 public import TauCeti.Analysis.Complex.PhragmenLindelof.Basic
+public import TauCeti.Analysis.Complex.RealIdentity
 public import TauCeti.Analysis.Fourier.PaleyWiener.Converse
+public import TauCeti.MeasureTheory.Function.LpSeminorm.Lintegral
 
 /-!
 # The Paley–Wiener space (M01)
@@ -51,6 +53,7 @@ private lemma intervalIntegrable_density (hτ : 0 ≤ τ) (φ : PWDensity τ) :
   rw [intervalIntegrable_iff_integrableOn_Ioc_of_le (neg_le_self ht)]
   exact (Lp.memLp φ).integrable one_le_two
 
+/-- The map from the densities to the functions of `PW_τ` is additive. -/
 theorem pwFun_add (hτ : 0 ≤ τ) (φ ψ : PWDensity τ) : pwFun τ (φ + ψ) = pwFun τ φ + pwFun τ ψ := by
   have ht : 0 ≤ Real.pi * τ := by positivity
   unfold pwFun
@@ -58,6 +61,7 @@ theorem pwFun_add (hτ : 0 ≤ τ) (φ ψ : PWDensity τ) : pwFun τ (φ + ψ) =
   exact TauCeti.paleyWienerFunction_add (intervalIntegrable_density hτ φ)
     (intervalIntegrable_density hτ ψ)
 
+/-- The map from the densities to the functions of `PW_τ` commutes with scalars. -/
 theorem pwFun_smul (hτ : 0 ≤ τ) (c : ℂ) (φ : PWDensity τ) : pwFun τ (c • φ) = c • pwFun τ φ := by
   have ht : 0 ≤ Real.pi * τ := by positivity
   unfold pwFun
@@ -86,10 +90,6 @@ theorem MemPW.exists_density (hτ : 0 ≤ τ) (hf : MemPW τ f) : ∃ φ : PWDen
   refine ⟨hφ.toLp φ, ?_⟩
   rw [← hF]
   exact TauCeti.paleyWienerFunction_congr_ae_restrict ht hφ.coeFn_toLp
-
-/-- The square of the extended norm as an `ENNReal.ofReal`. -/
-private lemma enorm_sq_eq_ofReal (w : ℂ) : ‖w‖ₑ ^ 2 = ENNReal.ofReal (‖w‖ ^ 2) := by
-  rw [ENNReal.ofReal_pow (norm_nonneg _), ofReal_norm]
 
 /-- The `L²` norm of a density, as an interval integral. -/
 private lemma integral_norm_sq_density (hτ : 0 ≤ τ) (φ : PWDensity τ) :
@@ -125,11 +125,12 @@ def evalVec (τ x : ℝ) : PWDensity τ :=
     (MemLp.of_bound (by fun_prop) 1 (.of_forall fun s ↦ by simp [norm_exp]))
 
 /-- The representative of `evalVec`. -/
-private lemma coeFn_evalVec (τ x : ℝ) :
+theorem coeFn_evalVec (τ x : ℝ) :
     evalVec τ x =ᵐ[volume.restrict (Ioc (-(Real.pi * τ)) (Real.pi * τ))]
       fun s : ℝ ↦ exp (-(I * s * x)) :=
   MemLp.coeFn_toLp _
 
+/-- The reproducing property: the inner product with `evalVec τ x` is the evaluation at `x`. -/
 theorem inner_evalVec (hτ : 0 ≤ τ) (x : ℝ) (φ : PWDensity τ) :
     ⟪evalVec τ x, φ⟫_ℂ = pwFun τ φ x := by
   have ht : 0 ≤ Real.pi * τ := by positivity
@@ -140,6 +141,7 @@ theorem inner_evalVec (hτ : 0 ≤ τ) (x : ℝ) (φ : PWDensity τ) :
   rw [hs, RCLike.inner_apply, ← exp_conj]
   simp
 
+/-- The square of the norm of the evaluation at a real point is `2πτ`. -/
 theorem norm_evalVec_sq (hτ : 0 ≤ τ) (x : ℝ) : ‖evalVec τ x‖ ^ 2 = 2 * Real.pi * τ := by
   have ht : 0 ≤ Real.pi * τ := by positivity
   rw [← integral_norm_sq_density hτ, intervalIntegral.integral_of_le (neg_le_self ht)]
@@ -151,35 +153,33 @@ theorem norm_evalVec_sq (hτ : 0 ≤ τ) (x : ℝ) : ‖evalVec τ x‖ ^ 2 = 2 
     Real.volume_real_Ioc_of_le (neg_le_self ht), smul_eq_mul, mul_one]
   ring
 
+/-- The inner product of two evaluations: the function of `PW_τ` with density `evalVec τ a` is
+`2 sin (πτ (x - a)) / (x - a)` at the points `x ≠ a` of the real line. -/
+theorem pwFun_evalVec (hτ : 0 ≤ τ) {x a : ℝ} (h : x ≠ a) :
+    pwFun τ (evalVec τ a) x = ((2 * Real.sin (Real.pi * τ * (x - a)) / (x - a) : ℝ) : ℂ) := by
+  have h1 : pwFun τ (evalVec τ a) x
+      = TauCeti.paleyWienerFunction (Real.pi * τ) (fun s : ℝ ↦ exp (I * s * (-a : ℂ))) x := by
+    refine congrFun (TauCeti.paleyWienerFunction_congr_ae_restrict (by positivity) ?_) _
+    filter_upwards [coeFn_evalVec τ a] with s hs
+    rw [hs, mul_neg]
+  have h2 : (x : ℂ) + -(a : ℂ) = ((x - a : ℝ) : ℂ) := by
+    push_cast
+    ring
+  have h3 : (x : ℂ) + -(a : ℂ) ≠ 0 := by
+    rw [h2, ofReal_ne_zero]
+    exact sub_ne_zero.2 h
+  rw [h1, TauCeti.paleyWienerFunction_cexp_mul _ h3, h2]
+  push_cast
+  rfl
+
 /-- Orthogonality of the exponentials of the lattice `ℤ / τ`. -/
 private lemma pwFun_evalVec_lattice (hτ : 0 < τ) {j k : ℤ} (hjk : j ≠ k) :
     pwFun τ (evalVec τ (k / τ)) ((j / τ : ℝ) : ℂ) = 0 := by
-  have ht : 0 ≤ Real.pi * τ := by positivity
-  have hτ' : (τ : ℂ) ≠ 0 := ofReal_ne_zero.2 hτ.ne'
-  have hm : (j : ℂ) - k ≠ 0 := sub_ne_zero.2 (by exact_mod_cast hjk)
-  set w : ℂ := I * ((j - k) / τ) with hw
-  have hw0 : w ≠ 0 := mul_ne_zero I_ne_zero (div_ne_zero hm hτ')
-  have h : pwFun τ (evalVec τ (k / τ)) ((j / τ : ℝ) : ℂ)
-      = ∫ s in -(Real.pi * τ)..(Real.pi * τ), exp (w * s) := by
-    rw [pwFun, TauCeti.paleyWienerFunction_def,
-      intervalIntegral.integral_of_le (neg_le_self ht),
-      intervalIntegral.integral_of_le (neg_le_self ht)]
-    refine integral_congr_ae ?_
-    filter_upwards [coeFn_evalVec τ (k / τ)] with s hs
-    rw [hs, ← Complex.exp_add, hw]
-    congr 1
+  have hne : (j : ℝ) / τ ≠ k / τ := fun h ↦ hjk (by exact_mod_cast (div_left_inj₀ hτ.ne').1 h)
+  have h : Real.pi * τ * ((j : ℝ) / τ - k / τ) = ((j - k : ℤ) : ℝ) * Real.pi := by
     push_cast
-    ring
-  have hper : exp (w * ((Real.pi * τ : ℝ) : ℂ))
-      = exp (w * ((-(Real.pi * τ) : ℝ) : ℂ)) := by
-    have h2 : w * ((Real.pi * τ : ℝ) : ℂ)
-        = w * ((-(Real.pi * τ) : ℝ) : ℂ) + ((j - k : ℤ) : ℂ) * (2 * Real.pi * I) := by
-      rw [hw]
-      push_cast
-      field_simp
-      ring
-    rw [h2, Complex.exp_add, exp_int_mul_two_pi_mul_I, mul_one]
-  rw [h, integral_exp_mul_complex hw0, hper, sub_self, zero_div]
+    field_simp
+  rw [pwFun_evalVec hτ.le hne, h, Real.sin_int_mul_pi, mul_zero, zero_div, ofReal_zero]
 
 /-- A density whose function vanishes on `ℤ / τ` is zero. -/
 private lemma eq_zero_of_pwFun_lattice (hτ : 0 < τ) (φ : PWDensity τ)
@@ -246,14 +246,27 @@ theorem exists_latticeBasis (hτ : 0 < τ) :
   refine ⟨HilbertBasis.mkOfOrthogonalEqBot hon hbot, fun k ↦ ?_⟩
   rw [HilbertBasis.coe_mkOfOrthogonalEqBot]
 
+/-- The coefficients in the basis of `exists_latticeBasis` are normalized values. -/
+theorem norm_inner_smul_evalVec (hτ : 0 ≤ τ) {e : PWDensity τ} {x : ℝ}
+    (he : e = ((√(2 * Real.pi * τ))⁻¹ : ℂ) • evalVec τ x) (φ : PWDensity τ) :
+    ‖⟪e, φ⟫_ℂ‖ = (√(2 * Real.pi * τ))⁻¹ * ‖pwFun τ φ x‖ := by
+  rw [he, inner_smul_left, inner_evalVec hτ, norm_mul, RCLike.norm_conj, norm_inv, norm_real,
+    Real.norm_of_nonneg (Real.sqrt_nonneg _)]
+
 /-! ## Operations on `PW_τ` -/
 
+/-- The `L²` norm on the real line of a function of `PW_τ` is finite. -/
+theorem MemPW.lintegral_ne_top (hf : MemPW τ f) : ∫⁻ x : ℝ, ‖f x‖ₑ ^ 2 ≠ ∞ :=
+  (hf.memLp.aestronglyMeasurable.memLp_two_iff_lintegral_enorm_sq_lt_top.1 hf.memLp).ne
+
+/-- The spaces `PW_τ` increase with `τ`. -/
 theorem MemPW.mono (hf : MemPW τ f) (h : τ ≤ d) : MemPW d f := by
   obtain ⟨C, hC⟩ := hf.exp_type
   refine ⟨hf.differentiable, ⟨max C 0, fun z ↦ (hC z).trans ?_⟩, hf.memLp⟩
   refine mul_le_mul (le_max_left _ _) (Real.exp_le_exp.2 ?_) (Real.exp_pos _).le (le_max_right _ _)
   gcongr
 
+/-- `PW_τ` is closed under sums. -/
 theorem MemPW.add (hf : MemPW τ f) (hg : MemPW τ g) : MemPW τ (f + g) := by
   obtain ⟨C, hC⟩ := hf.exp_type
   obtain ⟨D, hD⟩ := hg.exp_type
@@ -261,12 +274,14 @@ theorem MemPW.add (hf : MemPW τ f) (hg : MemPW τ g) : MemPW τ (f + g) := by
   rw [add_mul]
   exact (norm_add_le _ _).trans (add_le_add (hC z) (hD z))
 
+/-- `PW_τ` is closed under multiplication by scalars. -/
 theorem MemPW.const_smul (hf : MemPW τ f) (c : ℂ) : MemPW τ (c • f) := by
   obtain ⟨C, hC⟩ := hf.exp_type
   refine ⟨hf.differentiable.const_smul c, ⟨‖c‖ * C, fun z ↦ ?_⟩, hf.memLp.const_smul c⟩
   rw [Pi.smul_apply, norm_smul, mul_assoc]
   exact mul_le_mul_of_nonneg_left (hC z) (norm_nonneg _)
 
+/-- `PW_τ` is invariant under real translations. -/
 theorem MemPW.comp_add_const (hf : MemPW τ f) (x : ℝ) : MemPW τ fun z ↦ f (z + x) := by
   obtain ⟨C, hC⟩ := hf.exp_type
   refine ⟨hf.differentiable.comp (differentiable_id.add_const _), ⟨C, fun z ↦ ?_⟩, ?_⟩
@@ -277,29 +292,15 @@ theorem MemPW.comp_add_const (hf : MemPW τ f) (x : ℝ) : MemPW τ fun z ↦ f 
 /-- The function `sin (πτz) / (πτz)` of `PW_τ`: it is `1` at `0` and vanishes on `ℤ / τ \ {0}`. -/
 theorem exists_sinc (hτ : 0 < τ) :
     ∃ s : ℂ → ℂ, MemPW τ s ∧ s 0 = 1 ∧ ∀ k : ℤ, k ≠ 0 → s ((k / τ : ℝ) : ℂ) = 0 := by
-  have ht : 0 ≤ Real.pi * τ := by positivity
-  have he : pwFun τ (evalVec τ 0) = TauCeti.paleyWienerFunction (Real.pi * τ) 1 := by
-    refine TauCeti.paleyWienerFunction_congr_ae_restrict ht ?_
-    filter_upwards [MemLp.coeFn_toLp (μ := volume.restrict (Ioc (-(Real.pi * τ)) (Real.pi * τ)))
-      (f := fun s : ℝ ↦ exp (-(I * s * (0 : ℝ)))) (p := 2)
-      (MemLp.of_bound (by fun_prop) 1 (.of_forall fun s ↦ by simp))] with s hs
-    exact hs.trans (by simp)
-  have hπ : (Real.pi : ℂ) ≠ 0 := by exact_mod_cast Real.pi_ne_zero
-  have hτ' : (τ : ℂ) ≠ 0 := by exact_mod_cast hτ.ne'
-  refine ⟨((2 * Real.pi * τ : ℂ)⁻¹) • pwFun τ (evalVec τ 0),
+  have h0 : pwFun τ (evalVec τ 0) 0 = ((2 * Real.pi * τ : ℝ) : ℂ) := by
+    rw [← ofReal_zero, ← inner_evalVec hτ.le, inner_self_eq_norm_sq_to_K, ← norm_evalVec_sq hτ.le 0]
+    norm_cast
+  refine ⟨((2 * Real.pi * τ : ℝ) : ℂ)⁻¹ • pwFun τ (evalVec τ 0),
     (memPW_pwFun hτ.le _).const_smul _, ?_, fun k hk ↦ ?_⟩
-  · rw [he, Pi.smul_apply, TauCeti.paleyWienerFunction_def]
-    simp only [Pi.one_apply, mul_zero, Complex.exp_zero, mul_one,
-      intervalIntegral.integral_const, smul_eq_mul, real_smul]
-    push_cast
-    field_simp
-    ring
-  · have hk' : (k : ℂ) ≠ 0 := by exact_mod_cast hk
-    have hz : ((k / τ : ℝ) : ℂ) ≠ 0 := by push_cast; exact div_ne_zero hk' hτ'
-    rw [he, Pi.smul_apply, TauCeti.paleyWienerFunction_one _ hz]
-    have : ((Real.pi * τ : ℝ) : ℂ) * ((k / τ : ℝ) : ℂ) = k * Real.pi := by
-      push_cast; field_simp
-    rw [this, Complex.sin_int_mul_pi]; simp
+  · rw [Pi.smul_apply, h0, smul_eq_mul, inv_mul_cancel₀ (ofReal_ne_zero.2 (by positivity))]
+  · have h := pwFun_evalVec_lattice hτ hk
+    rw [Int.cast_zero, zero_div] at h
+    rw [Pi.smul_apply, h, smul_zero]
 
 /-- The Parseval identity on the lattice `ℤ / d`, `d ≥ τ`: `∑ |f(k/d)|² = d ∫ |f|²`. -/
 theorem MemPW.tsum_lattice (hf : MemPW τ f) (hd : 0 < d) (h : τ ≤ d) :
@@ -309,9 +310,8 @@ theorem MemPW.tsum_lattice (hf : MemPW τ f) (hd : 0 < d) (h : τ ≤ d) :
   have hT : 0 < 2 * Real.pi * d := by positivity
   have hval : ∀ k : ℤ, ‖f ((k / d : ℝ) : ℂ)‖ ^ 2 = 2 * Real.pi * d * ‖⟪e k, φ⟫_ℂ‖ ^ 2 := by
     intro k
-    rw [he, inner_smul_left, inner_evalVec hd.le, hφ, norm_mul, RCLike.norm_conj, norm_inv,
-      norm_real, Real.norm_of_nonneg (Real.sqrt_nonneg _), mul_pow, inv_pow,
-      Real.sq_sqrt hT.le, mul_inv_cancel_left₀ hT.ne']
+    rw [norm_inner_smul_evalVec hd.le (he k), hφ, mul_pow, inv_pow, Real.sq_sqrt hT.le,
+      mul_inv_cancel_left₀ hT.ne']
   have hpar : HasSum (fun k ↦ ‖⟪e k, φ⟫_ℂ‖ ^ 2) (‖φ‖ ^ 2) := by
     have h1 := e.hasSum_inner_mul_inner φ φ
     have h2 : ∀ k, ⟪φ, e k⟫_ℂ * ⟪e k, φ⟫_ℂ = ((‖⟪e k, φ⟫_ℂ‖ ^ 2 : ℝ) : ℂ) := by
@@ -424,7 +424,7 @@ theorem exists_local_majorant (hτ : 0 ≤ τ) {δ : ℝ} (hδ : 0 < δ) :
     ∃ C : ℝ≥0, ∀ f : ℂ → ℂ, MemPW τ f → ∃ W : ℝ → ℝ≥0∞, Measurable W ∧
       ∫⁻ y, W y ≤ C * ∫⁻ x : ℝ, ‖f x‖ₑ ^ 2 ∧
       ∀ a : ℝ, ‖f a‖ₑ ^ 2 ≤ ∫⁻ y in Ioo (a - δ) (a + δ), W y := by
-  set c : ℝ := (Real.pi * δ ^ 2)⁻¹ with hc
+  set c : ℝ := (Real.pi * δ ^ 2)⁻¹
   have hc0 : 0 ≤ c := by positivity
   set E : ℝ := Real.exp (2 * (Real.pi * τ) * δ)
   refine ⟨(c * E * (2 * δ)).toNNReal, fun f hf ↦ ?_⟩
@@ -449,23 +449,8 @@ theorem exists_local_majorant (hτ : 0 ≤ τ) {δ : ℝ} (hδ : 0 < δ) :
           change _ = ENNReal.ofReal (c * E * (2 * δ)) * N
           rw [ENNReal.ofReal_mul (mul_nonneg hc0 (Real.exp_pos _).le), ENNReal.ofReal_mul hc0]
           ring
-  · have hsub := (hf.differentiable.differentiableOn (s := univ)).analyticOnNhd isOpen_univ
-    have h := (hsub.mono (subset_univ (closedBall (a : ℂ) δ))).norm_rpow_le_setAverage_ball hδ
-      (p := 2) zero_le_two
-    simp only [Real.rpow_two] at h
-    have hint : IntegrableOn (fun z ↦ ‖f z‖ ^ 2) (ball (a : ℂ) δ) volume :=
-      (((hf.differentiable.continuous.norm.pow 2).continuousOn).integrableOn_compact
-        (isCompact_closedBall (a : ℂ) δ)).mono_set ball_subset_closedBall
-    have hvol : volume.real (ball (a : ℂ) δ) = Real.pi * δ ^ 2 := by
-      rw [measureReal_def, Complex.volume_ball]
-      simp [hδ.le, mul_comm]
-    rw [setAverage_eq, hvol, smul_eq_mul, ← hc] at h
-    rw [enorm_sq_eq_ofReal]
-    refine (ENNReal.ofReal_le_ofReal h).trans ?_
-    rw [ENNReal.ofReal_mul hc0,
-      ofReal_integral_eq_lintegral_ofReal hint (.of_forall fun z ↦ sq_nonneg _),
-      lintegral_const_mul _ hmeas]
-    simp_rw [← enorm_sq_eq_ofReal]
+  · refine (enorm_sq_le_setLIntegral_ball hδ fun z _ ↦ hf.differentiable.analyticAt z).trans ?_
+    rw [lintegral_const_mul _ hmeas]
     exact mul_le_mul_right (setLIntegral_ball_le (g := fun z ↦ ‖f z‖ₑ ^ 2)
       ((ENNReal.continuous_pow 2).comp hf.differentiable.continuous.eNorm).measurable a δ) _
 
@@ -480,20 +465,9 @@ theorem exists_tsum_le_lintegral (hτ : 0 ≤ τ) (hΛ : IsSeparatedReal Λ) :
   refine le_trans ?_ hWint
   rw [tsum_eq_iSup_sum]
   refine iSup_le fun s ↦ ?_
-  have hdisj : (s : Set Λ).PairwiseDisjoint
-      fun a : Λ ↦ Ioo ((a : ℝ) - δ / 2) ((a : ℝ) + δ / 2) := by
-    intro a _ b _ hab
-    refine Set.disjoint_left.2 fun y hya hyb ↦ ?_
-    have h1 := hsep a a.property b b.property (Subtype.coe_injective.ne hab)
-    have h2 : |(a : ℝ) - b| < δ :=
-      abs_lt.2 ⟨by linarith [hya.2, hyb.1], by linarith [hya.1, hyb.2]⟩
-    linarith
-  calc ∑ a ∈ s, ‖f (a : ℝ)‖ₑ ^ 2
-      ≤ ∑ a ∈ s, ∫⁻ y in Ioo ((a : ℝ) - δ / 2) ((a : ℝ) + δ / 2), W y :=
-        Finset.sum_le_sum fun a _ ↦ hW a
-    _ = ∫⁻ y in ⋃ a ∈ s, Ioo ((a : ℝ) - δ / 2) ((a : ℝ) + δ / 2), W y :=
-        (lintegral_biUnion_finset hdisj (fun _ _ ↦ measurableSet_Ioo) _).symm
-    _ ≤ ∫⁻ y, W y := setLIntegral_le_lintegral _ _
+  have h := sum_setLIntegral_Ioo_le_of_separated hsep 0 W (S := univ) s fun _ _ ↦ subset_univ _
+  simp only [sub_zero, setLIntegral_univ] at h
+  exact (Finset.sum_le_sum fun (a : Λ) _ ↦ hW a).trans h
 
 /-! ## Uniqueness sets (p. 68) -/
 
@@ -656,15 +630,9 @@ theorem isUniquenessPW_union_iff {F G : Finset ℝ} (hFG : F.card = G.card)
 /-- A set with a finite accumulation point is a uniqueness set (p. 68). -/
 theorem isUniquenessPW_of_accPt {x : ℝ} (h : AccPt x (𝓟 Λ)) : IsUniquenessPW τ Λ := by
   intro f hf hzero
-  have han : AnalyticOnNhd ℂ f univ :=
-    (hf.differentiable.differentiableOn).analyticOnNhd isOpen_univ
-  have hfreq : ∃ᶠ y in 𝓝[≠] x, y ∈ Λ := accPt_iff_frequently_nhdsNE.1 h
-  have ht : Tendsto (fun y : ℝ ↦ (y : ℂ)) (𝓝[≠] x) (𝓝[≠] (x : ℂ)) :=
-    tendsto_nhdsWithin_iff.2 ⟨(continuous_ofReal.tendsto x).mono_left nhdsWithin_le_nhds,
-      eventually_nhdsWithin_of_forall fun y hy ↦ ofReal_injective.ne hy⟩
-  have hfreq' : ∃ᶠ z in 𝓝[≠] (x : ℂ), f z = 0 :=
-    ht.frequently (hfreq.mono fun y hy ↦ hzero y hy)
-  exact han.eq_of_frequently_eq analyticOnNhd_const hfreq'
+  have hfreq : ∃ᶠ y : ℝ in 𝓝[≠] x, f y = 0 := (accPt_iff_frequently_nhdsNE.1 h).mono hzero
+  exact eqOn_univ f 0 |>.1 (hf.differentiable.differentiableOn.eqOn_of_frequently_ofReal_eq
+    (differentiableOn_const 0) isOpen_univ isPreconnected_univ (mem_univ _) hfreq)
 
 /-- A finite set is not a uniqueness set (p. 68). -/
 theorem not_isUniquenessPW_of_finite (hτ : 0 < τ) (hΛ : Λ.Finite) : ¬ IsUniquenessPW τ Λ := by

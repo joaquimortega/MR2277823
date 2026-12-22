@@ -25,19 +25,21 @@ No result is assumed: there are no hypotheses standing for quoted theorems.
 ## 3. Modules
 | | File | Content | Depends on |
 |---|---|---|---|
-| M01 | `PaleyWiener` | densities in `L²(-πτ,πτ)`, lattice basis, Phragmén–Lindelöf, `∑|f(a)|² ≤ C∫|f|²`, uniqueness sets | Defs, Tau Ceti |
+| – | `Separated` | separated sets of real numbers | Defs |
+| – | `Holomorphic` | mean value bound of `|f|²`, Jensen's formula as an inequality | Tau Ceti |
+| M01 | `PaleyWiener` | densities in `L²(-πτ,πτ)`, lattice basis, Phragmén–Lindelöf, `∑|f(a)|² ≤ C∫|f|²`, uniqueness sets | Separated, Holomorphic, Tau Ceti |
 | M02 | `HilbertLemmas` | weak compactness; two comparison inequalities | – |
-| M03 | `NyquistDensity` | limits, lattices, comparison with a lattice | Defs |
+| M03 | `NyquistDensity` | limits, lattices, comparison with a lattice | Separated |
 | M04 | `BeurlingMalliavin` | elementary properties of `D_BM` | M01, M03 |
 | M05 | `Lagrange` | Lagrange functions of perturbed lattices | – |
 | M06 | `Interpolation` | Theorem 2.3 | M01, M02, M03, M05 |
 | M07 | `Bernstein` | Jensen's formula, Beurling's inequality `sup_ℝ|f| ≤ K sup_Λ|f|` | M01, M03 |
 | M08 | `Sampling` | Theorem 2.2 | M01, M02, M03, M07 |
-| M09 | `Bergman` | part of Theorem 2.4 | HMD |
+| M09 | `Bergman` | part of Theorem 2.4 | Holomorphic, HMD |
 | M10 | `Entropy` | `κ̂(E)` and the mean of `log 1/d(·,E)` | Defs |
 | M11 | `Korenblum` | first half of Theorem 2.5 | M09 (mean value bound), M10, HMD |
 | M12 | `GarnettGehringJones` | Theorem 3.1 | HMD, CI |
-| M13 | `Main` | Theorem 3.2, wrong constants | all |
+| M13 | `Main` | Theorem 3.2, wrong constants | M01, M03, M04, M06, HMD |
 
 Vendored (`VENDORED.md`): `HarmonicMeasureDensities` (`HMD`), `InterpolationConstant` (`CI`).
 

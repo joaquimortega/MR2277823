@@ -34,6 +34,7 @@ variable {Λ : Set ℝ} {t D τ : ℝ} {f : ℂ → ℂ}
 
 /-! ## The common lemma: Jensen's formula -/
 
+/-- An upper bound in Stirling's formula: `log n! ≤ n log n - n + log n + 1`. -/
 private theorem log_factorial_le (n : ℕ) (hn : 1 ≤ n) :
     Real.log (n.factorial) ≤ n * Real.log n - n + Real.log n + 1 := by
   induction n, hn using Nat.le_induction with
@@ -49,6 +50,7 @@ private theorem log_factorial_le (n : ℕ) (hn : 1 ≤ n) :
     rw [h2] at h3
     nlinarith
 
+/-- `∑ log (j + 1 + q)` over `j < J` as a difference of logarithms of factorials. -/
 private theorem sum_log_add_eq (q J : ℕ) :
     ∑ j ∈ Finset.range J, Real.log (j + 1 + q) =
       Real.log ((J + q).factorial) - Real.log (q.factorial) := by
@@ -60,6 +62,7 @@ private theorem sum_log_add_eq (q J : ℕ) :
     rw [Real.log_mul (by positivity) (by positivity)]
     ring_nf
 
+/-- The sum of `log ((J + q) / (j + 1 + q))` over `j < J` is `J` up to a logarithm. -/
 private theorem sum_log_quotient_ge (q J : ℕ) (hJ : 1 ≤ J) :
     (J : ℝ) - (q + 1) * Real.log (J + q) - 1 ≤
       ∑ j ∈ Finset.range J, Real.log ((J + q) / (j + 1 + q)) := by
@@ -78,6 +81,7 @@ private theorem sum_log_quotient_ge (q J : ℕ) (hJ : 1 ≤ J) :
   push_cast at h2 ⊢
   linarith
 
+/-- The integral of `|sin|` over a period. -/
 private theorem integral_abs_sin : ∫ θ in (0 : ℝ)..2 * Real.pi, |Real.sin θ| = 4 := by
   have hi : ∀ a b : ℝ, IntervalIntegrable (fun θ ↦ |Real.sin θ|) volume a b := fun a b ↦
     Real.continuous_sin.abs.intervalIntegrable a b
@@ -94,6 +98,7 @@ private theorem integral_abs_sin : ∫ θ in (0 : ℝ)..2 * Real.pi, |Real.sin �
   rw [← intervalIntegral.integral_add_adjacent_intervals (hi 0 Real.pi) (hi _ _), h1, h2]
   norm_num
 
+/-- The mean of `a + b |Im z|` on a circle centred at the origin. -/
 private theorem circleAverage_add_mul_abs_im {R : ℝ} (hR : 0 ≤ R) (a b : ℝ) :
     Real.circleAverage (fun z : ℂ ↦ a + b * |z.im|) 0 R = a + b * (2 * R / Real.pi) := by
   have h : ∀ θ : ℝ, |(circleMap 0 R θ).im| = R * |Real.sin θ| := fun θ ↦ by
@@ -115,69 +120,12 @@ private theorem sum_log_le_of_zeros {t M R : ℝ} (ht : 0 ≤ t) (hR : 0 < R)
     (hM : ∀ z : ℂ, ‖f z‖ ≤ M * Real.exp (Real.pi * t * |z.im|))
     (T : Finset ℂ) (hT : ∀ u ∈ T, f u = 0 ∧ ‖u‖ ≤ R) :
     ∑ u ∈ T, Real.log (R / ‖u‖) + Real.log ‖f 0‖ ≤ Real.log M + 2 * t * R := by
-  have han : AnalyticOnNhd ℂ f univ := fun z _ ↦ hf.analyticAt z
-  have hmero : MeromorphicOn f (closedBall 0 |R|) := (han.mono (subset_univ _)).meromorphicOn
-  have hJ := MeromorphicOn.circleAverage_log_norm (c := 0) hR.ne' hmero
-  set D := MeromorphicOn.divisor f (closedBall (0 : ℂ) |R|) with hD
-  have hD0 : ∀ u, 0 ≤ D u := fun u ↦
-    MeromorphicOn.AnalyticOnNhd.divisor_nonneg (han.mono (subset_univ _)) u
-  have hf0 : AnalyticAt ℂ f 0 := hf.analyticAt 0
-  have hDc : D 0 = 0 := by
-    rw [hD, MeromorphicOn.divisor_apply hmero (mem_closedBall_self (abs_nonneg R)),
-      hf0.meromorphicOrderAt_eq, hf0.analyticOrderAt_eq_zero.2 h0]
-    simp
-  have htc : meromorphicTrailingCoeffAt f 0 = f 0 :=
-    hf0.meromorphicTrailingCoeffAt_of_ne_zero h0
-  rw [hDc, htc] at hJ
-  simp only [Int.cast_zero, zero_mul, add_zero, zero_sub, norm_neg] at hJ
-  have hmem : ∀ u, D u ≠ 0 → ‖u‖ ≤ R := fun u hu ↦ by
-    have := D.supportWithinDomain (Function.mem_support.2 hu)
-    rwa [mem_closedBall_zero_iff, abs_of_pos hR] at this
-  have hterm : ∀ u, 0 ≤ (D u : ℝ) * Real.log (R * ‖u‖⁻¹) := fun u ↦ by
-    by_cases hu : D u = 0
-    · simp [hu]
-    by_cases hu0 : u = 0
-    · simp [hu0]
-    refine mul_nonneg (by exact_mod_cast hD0 u) (Real.log_nonneg ?_)
-    rw [← div_eq_mul_inv, one_le_div (norm_pos_iff.2 hu0)]
-    exact hmem u hu
-  have hsum : ∑ u ∈ T, Real.log (R / ‖u‖) ≤ ∑ᶠ u, (D u : ℝ) * Real.log (R * ‖u‖⁻¹) := by
-    have hfin : D.support.Finite := D.finiteSupport (isCompact_closedBall _ _)
-    have hsupp : (Function.support fun u ↦ (D u : ℝ) * Real.log (R * ‖u‖⁻¹)) ⊆
-        (hfin.toFinset ∪ T : Finset ℂ) := fun u hu ↦ by
-      rw [Finset.coe_union, hfin.coe_toFinset]
-      refine Or.inl fun h ↦ hu ?_
-      simp [h]
-    rw [finsum_eq_sum_of_support_subset _ hsupp]
-    refine le_trans (Finset.sum_le_sum fun u hu ↦ ?_)
-      (Finset.sum_le_sum_of_subset_of_nonneg Finset.subset_union_right fun u _ _ ↦ hterm u)
-    obtain ⟨hfu, huR⟩ := hT u hu
-    have hu0 : u ≠ 0 := fun h ↦ h0 (h ▸ hfu)
-    have h1 : 1 ≤ D u := by
-      have hua : AnalyticAt ℂ f u := hf.analyticAt u
-      have hub : u ∈ closedBall (0 : ℂ) |R| := by
-        rwa [mem_closedBall_zero_iff, abs_of_pos hR]
-      have hne : analyticOrderAt f u ≠ ⊤ := fun htop ↦ by
-        have := han.eqOn_zero_of_preconnected_of_eventuallyEq_zero isPreconnected_univ
-          (mem_univ u) (analyticOrderAt_eq_top.1 htop)
-        exact h0 (this (mem_univ 0))
-      have hne0 : analyticOrderAt f u ≠ 0 := fun h ↦ (hua.analyticOrderAt_eq_zero.1 h) hfu
-      obtain ⟨n, hn⟩ := ENat.ne_top_iff_exists.1 hne
-      have hn0 : n ≠ 0 := by
-        rintro rfl
-        exact hne0 (by rw [← hn]; rfl)
-      rw [hD, MeromorphicOn.divisor_apply hmero hub, hua.meromorphicOrderAt_eq, ← hn]
-      simp only [ENat.map_natCast, WithTop.untop₀_coe]
-      omega
-    rw [← div_eq_mul_inv]
-    have h2 : 0 ≤ Real.log (R / ‖u‖) :=
-      Real.log_nonneg (by rwa [one_le_div (norm_pos_iff.2 hu0)])
-    exact le_mul_of_one_le_left h2 (by exact_mod_cast h1)
+  have hsum := sum_log_add_le_circleAverage hR (fun z _ ↦ hf.analyticAt z) h0 T hT
   have havg : Real.circleAverage (fun z ↦ Real.log ‖f z‖) 0 R ≤ Real.log M + 2 * t * R := by
     have hle : Real.circleAverage (fun z ↦ Real.log ‖f z‖) 0 R ≤
         Real.circleAverage (fun z : ℂ ↦ Real.log M + Real.pi * t * |z.im|) 0 R := by
       refine Real.circleAverage_mono
-        ((han.mono (subset_univ _)).meromorphicOn.circleIntegrable_log_norm)
+        (MeromorphicOn.circleIntegrable_log_norm fun z _ ↦ (hf.analyticAt z).meromorphicAt)
         (Continuous.continuousOn (by fun_prop)).circleIntegrable' fun z _ ↦ ?_
       have hpos : 0 ≤ Real.log M + Real.pi * t * |z.im| :=
         add_nonneg (Real.log_nonneg hM1) (by positivity)
@@ -190,6 +138,8 @@ private theorem sum_log_le_of_zeros {t M R : ℝ} (ht : 0 ≤ t) (hR : 0 < R)
     field_simp
   linarith
 
+/-- The common lemma: a function of exponential type `π t`, bounded on `ℝ`, whose zeros can be
+enumerated with `|ζ_j| ≤ (j + 1) / (2 D) + C` has `D ≤ t`. -/
 private theorem le_of_forall_exists_zeros {t D C M : ℝ} (ht : 0 ≤ t) (hD : 0 < D) (hC : 0 ≤ C)
     (hf : Differentiable ℂ f) (h0 : f 0 ≠ 0)
     (hM : ∀ z : ℂ, ‖f z‖ ≤ M * Real.exp (Real.pi * t * |z.im|))
@@ -265,16 +215,9 @@ private theorem le_of_forall_exists_zeros {t D C M : ℝ} (ht : 0 ≤ t) (hD : 0
 private theorem exists_ofReal_ne_zero (hf : Differentiable ℂ f) (h : f ≠ 0) :
     ∃ x : ℝ, f x ≠ 0 := by
   by_contra! hx
-  have han : AnalyticOnNhd ℂ f univ := fun z _ ↦ hf.analyticAt z
-  have hfreq : ∃ᶠ z in 𝓝[≠] (0 : ℂ), f z = 0 := by
-    have htend : Tendsto (fun x : ℝ ↦ (x : ℂ)) (𝓝[≠] 0) (𝓝[≠] 0) := by
-      refine tendsto_nhdsWithin_of_tendsto_nhds_of_eventually_within _ ?_ ?_
-      · exact (continuous_ofReal.tendsto' 0 0 ofReal_zero).mono_left nhdsWithin_le_nhds
-      · exact eventually_mem_nhdsWithin.mono fun x hx ↦ by simpa using hx
-    exact htend.frequently (Frequently.of_forall hx)
-  have := han.eqOn_zero_of_preconnected_of_frequently_eq_zero isPreconnected_univ
-    (mem_univ 0) hfreq
-  exact h (funext fun z ↦ this (mem_univ z))
+  exact h (eqOn_univ f 0 |>.1 (hf.differentiableOn.eqOn_of_frequently_ofReal_eq
+    (differentiableOn_const 0) isOpen_univ isPreconnected_univ (mem_univ ((0 : ℝ) : ℂ))
+    (.of_forall hx)))
 
 /-! ## Zeros near a lattice -/
 
@@ -316,6 +259,52 @@ theorem eq_zero_of_forall_perturbed_lattice {L M : ℝ} (ht : 0 ≤ t) (htD : t 
     have h4 := abs_sub_abs_le_abs_sub (γ (e j)) (((e j : ℤ) : ℝ) / D)
     linarith
 
+/-- One step of the proof of Beurling's inequality: a function `g` with
+`(n + 1) sup_Λ |g| < sup_ℝ |g|` is translated and normalized, so that it is not small at the origin,
+and small on a sequence near the lattice. -/
+private theorem exists_normalized {L δ m x : ℝ} {n : ℕ} {g : ℂ → ℂ} (ht : 0 ≤ t)
+    (hsep : ∀ a ∈ Λ, ∀ b ∈ Λ, a ≠ b → δ ≤ |a - b|)
+    (henum : ∀ y : ℝ, ∃ γ : ℤ → ℝ, Function.Injective γ ∧ (∀ k, y + γ k ∈ Λ) ∧
+      ∀ k, |γ k - k / D| ≤ L)
+    (hg : Differentiable ℂ g)
+    (hM : ∃ M : ℝ, ∀ z : ℂ, ‖g z‖ ≤ M * Real.exp (Real.pi * t * |z.im|))
+    (hm : ∀ a ∈ Λ, ‖g a‖ ≤ m) (hx : (n + 1) * m < ‖g x‖) :
+    ∃ h : ℂ → ℂ, Differentiable ℂ h ∧
+      (∀ z, ‖h z‖ ≤ Real.exp (Real.pi * t * |z.im|)) ∧ 1 / 2 ≤ ‖h 0‖ ∧
+      ∃ γ : ℤ → ℝ, (∀ k, |γ k - k / D| ≤ L) ∧
+        (∀ j k, j ≠ k → δ ≤ |γ j - γ k|) ∧ ∀ k, ‖h (γ k)‖ ≤ 1 / (n + 1) := by
+  obtain ⟨M, hM⟩ := hM
+  have hm0 : 0 ≤ m := by
+    obtain ⟨γ, -, hγ, -⟩ := henum 0
+    exact (norm_nonneg _).trans (hm _ (hγ 0))
+  have hreal : ∀ y : ℝ, ‖g y‖ ≤ M := fun y ↦ by simpa using hM y
+  have hbdd : BddAbove (range fun y : ℝ ↦ ‖g y‖) := ⟨M, forall_mem_range.2 hreal⟩
+  set S : ℝ := ⨆ y : ℝ, ‖g y‖
+  have hle : ∀ y : ℝ, ‖g y‖ ≤ S := fun y ↦ le_ciSup hbdd y
+  have hmS : (n + 1) * m < S := hx.trans_le (hle x)
+  have hS0 : 0 < S := lt_of_le_of_lt (by positivity) hmS
+  obtain ⟨y, hy⟩ : ∃ y : ℝ, S / 2 < ‖g y‖ := exists_lt_of_lt_ciSup (half_lt_self hS0)
+  set k : ℂ → ℂ := fun z ↦ g (z + y) / S with hk
+  have hkd : Differentiable ℂ k := (hg.comp (differentiable_id.add_const _)).div_const _
+  have hnk : ∀ z, ‖k z‖ = ‖g (z + y)‖ / S := fun z ↦ by
+    simp [hk, abs_of_pos hS0]
+  have htype : ∀ z, ‖k z‖ ≤ M / S * Real.exp (Real.pi * t * |z.im|) := fun z ↦ by
+    rw [hnk, div_mul_eq_mul_div]
+    gcongr
+    simpa using hM (z + y)
+  have hkreal : ∀ u : ℝ, ‖k u‖ ≤ 1 := fun u ↦ by
+    rw [hnk, div_le_one hS0, ← ofReal_add]
+    exact hle _
+  obtain ⟨γ, hγinj, hγΛ, hγ⟩ := henum y
+  refine ⟨k, hkd, fun z ↦ ?_, ?_, γ, hγ, fun i j hij ↦ ?_, fun i ↦ ?_⟩
+  · simpa using norm_le_of_forall_real_le (by positivity) hkd htype hkreal z
+  · rw [hnk, zero_add, le_div_iff₀ hS0]
+    linarith
+  · have := hsep _ (hγΛ i) _ (hγΛ j) fun h ↦ hij (hγinj (add_left_cancel h))
+    rwa [add_sub_add_left_eq_sub] at this
+  · rw [hnk, ← ofReal_add, add_comm, div_le_div_iff₀ hS0 (by positivity), one_mul]
+    have := mul_le_mul_of_nonneg_right (hm _ (hγΛ i)) (show (0 : ℝ) ≤ n + 1 by positivity)
+    linarith
 /-- Beurling's inequality: if `t < D⁻_BN(Λ)`, then `sup_ℝ |f| ≤ K sup_Λ |f|` for the functions of
 exponential type `π t` bounded on `ℝ`. -/
 theorem exists_norm_le_mul_of_lt_bnLowerDensity (ht : 0 ≤ t) (hΛ : IsSeparatedReal Λ)
@@ -336,44 +325,14 @@ theorem exists_norm_le_mul_of_lt_bnLowerDensity (ht : 0 ≤ t) (hΛ : IsSeparate
       ∃ γ : ℤ → ℝ, (∀ k, |γ k - k / D| ≤ L) ∧
         (∀ j k, j ≠ k → δ ≤ |γ j - γ k|) ∧ ∀ k, ‖h (γ k)‖ ≤ 1 / (n + 1) := by
     intro n
-    obtain ⟨g, hg, ⟨M, hM⟩, m, hm, x, hx⟩ : ∃ g : ℂ → ℂ, Differentiable ℂ g ∧
+    obtain ⟨g, hg, hM, m, hm, x, hx⟩ : ∃ g : ℂ → ℂ, Differentiable ℂ g ∧
         (∃ M : ℝ, ∀ z : ℂ, ‖g z‖ ≤ M * Real.exp (Real.pi * t * |z.im|)) ∧
         ∃ m : ℝ, (∀ a ∈ Λ, ‖g a‖ ≤ m) ∧ ∃ x : ℝ, (n + 1) * m < ‖g x‖ := by
       by_contra hc
       refine hcon ⟨n + 1, by positivity, fun g hg hM m hm x ↦ ?_⟩
       by_contra! hx
       exact hc ⟨g, hg, hM, m, hm, x, hx⟩
-    have hm0 : 0 ≤ m := by
-      obtain ⟨γ, -, hγ, -⟩ := henum 0
-      exact (norm_nonneg _).trans (hm _ (hγ 0))
-    have hreal : ∀ y : ℝ, ‖g y‖ ≤ M := fun y ↦ by simpa using hM y
-    have hbdd : BddAbove (range fun y : ℝ ↦ ‖g y‖) := ⟨M, forall_mem_range.2 hreal⟩
-    set S : ℝ := ⨆ y : ℝ, ‖g y‖
-    have hle : ∀ y : ℝ, ‖g y‖ ≤ S := fun y ↦ le_ciSup hbdd y
-    have hmS : (n + 1) * m < S := hx.trans_le (hle x)
-    have hS0 : 0 < S := lt_of_le_of_lt (by positivity) hmS
-    obtain ⟨y, hy⟩ : ∃ y : ℝ, S / 2 < ‖g y‖ := exists_lt_of_lt_ciSup (half_lt_self hS0)
-    set k : ℂ → ℂ := fun z ↦ g (z + y) / S with hk
-    have hkd : Differentiable ℂ k := (hg.comp (differentiable_id.add_const _)).div_const _
-    have hnk : ∀ z, ‖k z‖ = ‖g (z + y)‖ / S := fun z ↦ by
-      simp [hk, abs_of_pos hS0]
-    have htype : ∀ z, ‖k z‖ ≤ M / S * Real.exp (Real.pi * t * |z.im|) := fun z ↦ by
-      rw [hnk, div_mul_eq_mul_div]
-      gcongr
-      simpa using hM (z + y)
-    have hkreal : ∀ u : ℝ, ‖k u‖ ≤ 1 := fun u ↦ by
-      rw [hnk, div_le_one hS0, ← ofReal_add]
-      exact hle _
-    obtain ⟨γ, hγinj, hγΛ, hγ⟩ := henum y
-    refine ⟨k, hkd, fun z ↦ ?_, ?_, γ, hγ, fun i j hij ↦ ?_, fun i ↦ ?_⟩
-    · simpa using norm_le_of_forall_real_le (by positivity) hkd htype hkreal z
-    · rw [hnk, zero_add, le_div_iff₀ hS0]
-      linarith
-    · have := hsep _ (hγΛ i) _ (hγΛ j) fun h ↦ hij (hγinj (add_left_cancel h))
-      rwa [add_sub_add_left_eq_sub] at this
-    · rw [hnk, ← ofReal_add, add_comm, div_le_div_iff₀ hS0 (by positivity), one_mul]
-      have := mul_le_mul_of_nonneg_right (hm _ (hγΛ i)) (show (0 : ℝ) ≤ n + 1 by positivity)
-      linarith
+    exact exists_normalized ht hsep henum hg hM hm hx
   choose h hhd htype hh0 γ hγ hγsep hγsmall using hbad
   have hloc : TauCeti.IsLocallyBoundedOn h univ := by
     refine TauCeti.isLocallyBoundedOn_def.2 fun K _ hK ↦ ?_
