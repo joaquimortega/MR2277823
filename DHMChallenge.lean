@@ -244,8 +244,8 @@ def bmDensityPos (Λ : Set ℝ) : ℝ≥0∞ :=
   ⨅ (A : ℝ) (_ : 0 < A) (_ : bmSize (bmSet A Λ) < ∞), ENNReal.ofReal A
 
 /-- The Beurling–Malliavin density of a real sequence: the maximum of the densities of
-`Λ ∩ (0, ∞)` and `-(Λ ∩ (-∞, 0))`. It is meant for sequences without finite accumulation points, as in
-the paper: for `Λ = {1 - 1/n}` it is `0`, although `Λ` is a uniqueness set. -/
+`Λ ∩ (0, ∞)` and `-(Λ ∩ (-∞, 0))`. It is meant for sequences without finite accumulation
+points, as in the paper: for `Λ = {1 - 1/n}` it is `0`, although `Λ` is a uniqueness set. -/
 def bmDensity (Λ : Set ℝ) : ℝ≥0∞ :=
   max (bmDensityPos (Λ ∩ Ioi 0)) (bmDensityPos ((fun x ↦ -x) '' (Λ ∩ Iio 0)))
 
